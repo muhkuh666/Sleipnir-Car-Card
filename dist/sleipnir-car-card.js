@@ -1,5 +1,5 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.1.2';
+const PG_VERSION = '1.1.3';
 
 /* ------------------------------------------------------------------ i18n */
 const PG_T = {
