@@ -1,5 +1,5 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.1.1';
+const PG_VERSION = '1.1.2';
 
 /* ------------------------------------------------------------------ i18n */
 const PG_T = {
@@ -20,7 +20,7 @@ const PG_T = {
     a_oil: 'Ölstand prüfen', a_insp: 'Inspektion bald fällig', a_oilc: 'Ölwechsel bald fällig', a_brake: 'Feststellbremse gelöst',
     no_device: 'Bitte im Karten-Editor dein Fahrzeug (Gerät) auswählen.', confirm: '{a} wirklich ausführen?',
     view3d: '3D', viewphoto: 'Foto', drag: 'Ziehen zum Drehen', home: 'Zuhause', away: 'Unterwegs', service_state: 'Service-Status',
-    consumption: 'Verbrauch', location: 'Standort', cons_avg: 'Ø Verbrauch', cost_30: 'Kosten 30 Tage', cost_100: 'Kosten / 100 km', cheapest: 'Günstigster {f}',
+    map_key: 'Kostenlosen CARTO-API-Key im Karten-Editor eintragen (carto.com/basemaps/apikey)', consumption: 'Verbrauch', location: 'Standort', cons_avg: 'Ø Verbrauch', cost_30: 'Kosten 30 Tage', cost_100: 'Kosten / 100 km', cheapest: 'Günstigster {f}',
     refuels: 'Tankstopps', refuel_none: 'Keine Tankstopps im Zeitraum erkannt', liters: 'Liter', km_per_day: 'Kilometer pro Tag', avg: 'Ø', total: 'Summe',
     no_hist: 'Noch keine Verlaufsdaten – der Recorder braucht ein paar Tage.', loading: 'Lade Verlaufsdaten …', distance_home: 'Entfernung nach Hause', since: 'Seit',
     open_map: 'In Karte öffnen', bat_trend: '12-V-Batterie – Verlauf', per_week: 'pro Woche', a_frost: 'Frost ({v}) – Scheiben kratzen, ein paar Minuten früher los',
@@ -45,7 +45,7 @@ const PG_T = {
     a_oil: 'Check oil level', a_insp: 'Inspection due soon', a_oilc: 'Oil change due soon', a_brake: 'Parking brake released',
     no_device: 'Please select your vehicle (device) in the card editor.', confirm: 'Really {a}?',
     view3d: '3D', viewphoto: 'Photo', drag: 'Drag to rotate', home: 'Home', away: 'Away', service_state: 'Service status',
-    consumption: 'Consumption', location: 'Location', cons_avg: 'Ø consumption', cost_30: 'Cost 30 days', cost_100: 'Cost / 100 km', cheapest: 'Cheapest {f}',
+    map_key: 'Enter a free CARTO API key in the card editor (carto.com/basemaps/apikey)', consumption: 'Consumption', location: 'Location', cons_avg: 'Ø consumption', cost_30: 'Cost 30 days', cost_100: 'Cost / 100 km', cheapest: 'Cheapest {f}',
     refuels: 'Refuels', refuel_none: 'No refuels detected in this period', liters: 'litres', km_per_day: 'Kilometres per day', avg: 'Ø', total: 'Total',
     no_hist: 'No history yet – the recorder needs a few days.', loading: 'Loading history …', distance_home: 'Distance to home', since: 'Since',
     open_map: 'Open map', bat_trend: '12 V battery – trend', per_week: 'per week', a_frost: 'Frost ({v}) – scrape windows, leave a few minutes early',
@@ -133,7 +133,7 @@ const PG_DEFAULTS = {
   stage_height: 230, show_actions: true, show_alerts: true, show_tilt: true,
   tabs: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'], default_tab: 'overview',
   day_night: true, tank_capacity_l: 54, fuel_type: 'diesel', fuel_price_entities: [], weather_entity: '', history_days: 30, refuel_threshold: 5,
-  map_zoom: 15, map_height: 200, map_tiles: '', map_dark: true,
+  map_zoom: 15, map_height: 200, map_tiles: '', map_dark: true, map_api_key: '', map_style: '',
   frost_temp: 3, rain_probability: 50, night_unlocked_minutes: 10, battery_trend_warn: 2,
   wheel_front_x: 17.5, wheel_rear_x: 79.4, wheel_y: 76.3, wheel_radius: 7, door_front_start: 30, door_split: 54.5, door_rear_end: 77.5,
   door_top: 7, door_bottom: 83, belt_line: 33, door_angle: 55, rotate_speed: 20, zoom_3d: 1,
@@ -998,8 +998,11 @@ class SleipnirCarCard extends HTMLElement {
       const xt = tx(lon), yt = ty(lat), tiles = [];
       for (let dx = -3; dx <= 3; dx++) for (let dy = -2; dy <= 2; dy++) {
         const X = Math.floor(xt) + dx, Y = Math.floor(yt) + dy; if (Y < 0 || Y >= nT) continue;
-        const tpl = c.map_tiles && !/tile\.openstreetmap\.org/.test(c.map_tiles) ? c.map_tiles : `https://{s}.basemaps.cartocdn.com/${c.map_dark ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}${(window.devicePixelRatio || 1) > 1 ? '@2x' : ''}.png`;
-        const url = String(tpl).replace('{z}', z).replace('{x}', ((X % nT) + nT) % nT).replace('{y}', Y).replace('{s}', 'abcd'[(((X + Y) % 4) + 4) % 4]);
+        const style = { dark: 'dark_all', light: 'light_all', voyager: 'rastertiles/voyager' }[c.map_style || (c.map_dark ? 'dark' : 'voyager')] || 'dark_all';
+        const key = String(c.map_api_key || '').trim();
+        const tpl = c.map_tiles && !/tile\.openstreetmap\.org/.test(c.map_tiles) ? c.map_tiles
+          : `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}${(window.devicePixelRatio || 1) > 1 ? '@2x' : ''}.png${key ? '?key=' + encodeURIComponent(key) : ''}`;
+        const url = String(tpl).replace('{z}', z).replace('{key}', encodeURIComponent(key)).replace('{x}', ((X % nT) + nT) % nT).replace('{y}', Y).replace('{s}', 'abcd'[(((X + Y) % 4) + 4) % 4]);
         tiles.push(`<img src="${pgEsc(url)}" style="left:calc(50% + ${((X - xt) * 256).toFixed(1)}px);top:calc(50% + ${((Y - yt) * 256).toFixed(1)}px)" alt="" loading="lazy" draggable="false">`);
       }
       let homeMk = '';
@@ -1008,7 +1011,8 @@ class SleipnirCarCard extends HTMLElement {
         if (Math.abs(hx) < 900 && Math.abs(hy) < 400 && (Math.abs(hx) > 6 || Math.abs(hy) > 6)) homeMk = `<div class="mk home" style="left:calc(50% + ${hx.toFixed(1)}px);top:calc(50% + ${hy.toFixed(1)}px)"><ha-icon icon="mdi:home"></ha-icon></div>`;
       }
       map = `<div class="map ${c.map_dark ? 'dark' : ''}" style="height:${Number(c.map_height) || 200}px" data-entity="${pgEsc(pos.entity_id)}">${tiles.join('')}${homeMk}
-        <div class="mk car"><ha-icon icon="mdi:car"></ha-icon></div><div class="attr">© OpenStreetMap © CARTO</div></div>`;
+        <div class="mk car"><ha-icon icon="mdi:car"></ha-icon></div><div class="attr">© OpenStreetMap © CARTO</div>
+        ${!c.map_tiles && !String(c.map_api_key || '').trim() ? `<div class="nokey"><ha-icon icon="mdi:key-alert"></ha-icon>${this._t('map_key')}</div>` : ''}</div>`;
     }
     let dist = null;
     if (home && !isNaN(lat)) {
@@ -1241,6 +1245,7 @@ class SleipnirCarCard extends HTMLElement {
     .map .mk ha-icon{--mdc-icon-size:17px}
     @keyframes pgping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pg-acc) 60%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
     .map .attr{position:absolute;right:6px;bottom:4px;font-size:10px;color:rgba(255,255,255,.7);background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px}
+    .map .nokey{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;align-items:center;font-size:.78em;color:#fff;background:rgba(0,0,0,.6);padding:6px 9px;border-radius:8px}
     .links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
     .links a{display:inline-flex;align-items:center;gap:4px;font-size:.82em;color:var(--pg-acc);text-decoration:none;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--pg-acc) 12%,transparent)}
     .svc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
@@ -1267,7 +1272,7 @@ const PG_LABELS = {
     tank_capacity_l: 'Tankinhalt (Liter)', refuel_threshold: 'Tankstopp ab Anstieg (%)', fuel_type: 'Kraftstoffart (Preis)', history_days: 'Auswertungszeitraum (Tage)',
     fuel_price_entities: 'Kraftstoffpreis-Sensoren (z. B. Tankerkönig; leer = automatisch)', weather_entity: 'Wetter-Entität (leer = automatisch)', frost_temp: 'Frostwarnung ab Außentemperatur',
     rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand',
-    map_zoom: 'Kartenzoom', map_height: 'Kartenhöhe', map_dark: 'Dunkle Karte', map_tiles: 'Eigene Kachel-URL ({z}/{x}/{y}) – leer = CARTO',
+    map_api_key: 'CARTO-API-Key (kostenlos: carto.com/basemaps/apikey)', map_style: 'Kartenstil', map_zoom: 'Kartenzoom', map_height: 'Kartenhöhe', map_dark: 'Dunkle Karte', map_tiles: 'Eigene Kachel-URL ({z}/{x}/{y}, optional {key}) – leer = CARTO',
     zoom_3d: '3D-Zoom', rotate_speed: 'Drehgeschwindigkeit', door_angle: 'Türöffnungswinkel', wheel_front_x: 'Vorderrad X', wheel_rear_x: 'Hinterrad X', wheel_y: 'Radmitte Y', wheel_radius: 'Radradius (% Breite)',
     door_front_start: 'Vordertür Beginn X', door_split: 'Türgrenze vorne/hinten X', door_rear_end: 'Hintertür Ende X', door_top: 'Tür oben Y', door_bottom: 'Tür unten Y', belt_line: 'Fensterlinie Y',
     consumption_h: 'Verbrauch & Kosten', weather_h: 'Wetter, Frost & Warnungen', map_h: 'Standort-Karte', three_h: '3D-Modell (Räder, Türen – Werte in % des Bildes)',
@@ -1283,7 +1288,7 @@ const PG_LABELS = {
     tank_capacity_l: 'Tank capacity (litres)', refuel_threshold: 'Refuel when rising by (%)', fuel_type: 'Fuel type (price)', history_days: 'Analysis period (days)',
     fuel_price_entities: 'Fuel price sensors (e.g. Tankerkönig; empty = auto)', weather_entity: 'Weather entity (empty = auto)', frost_temp: 'Frost warning at outside temperature',
     rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun',
-    map_zoom: 'Map zoom', map_height: 'Map height', map_dark: 'Dark map', map_tiles: 'Custom tile URL ({z}/{x}/{y}) – empty = CARTO',
+    map_api_key: 'CARTO API key (free: carto.com/basemaps/apikey)', map_style: 'Map style', map_zoom: 'Map zoom', map_height: 'Map height', map_dark: 'Dark map', map_tiles: 'Custom tile URL ({z}/{x}/{y}) – empty = CARTO',
     zoom_3d: '3D zoom', rotate_speed: 'Rotation speed', door_angle: 'Door opening angle', wheel_front_x: 'Front wheel X', wheel_rear_x: 'Rear wheel X', wheel_y: 'Wheel centre Y', wheel_radius: 'Wheel radius (% width)',
     door_front_start: 'Front door start X', door_split: 'Door split X', door_rear_end: 'Rear door end X', door_top: 'Door top Y', door_bottom: 'Door bottom Y', belt_line: 'Window line Y',
     consumption_h: 'Consumption & cost', weather_h: 'Weather, frost & alerts', map_h: 'Location map', three_h: '3D model (wheels, doors – values in % of image)',
@@ -1342,7 +1347,10 @@ class SleipnirCarCardEditor extends HTMLElement {
         ] },
       ] },
       { type: 'expandable', name: 'map', flatten: true, title: PG_LABELS[this._lang].map_h, schema: [
-        { type: 'grid', name: '', schema: [{ name: 'map_zoom', selector: num(3, 19, 1) }, { name: 'map_height', selector: num(100, 600, 10, 'px') }, { name: 'map_dark', selector: { boolean: {} } }] },
+        { name: 'map_api_key', selector: { text: {} } },
+        { type: 'grid', name: '', schema: [
+          { name: 'map_style', selector: { select: { mode: 'dropdown', options: [{ value: 'dark', label: 'Dark Matter' }, { value: 'light', label: 'Positron' }, { value: 'voyager', label: 'Voyager' }] } } },
+          { name: 'map_zoom', selector: num(3, 19, 1) }, { name: 'map_height', selector: num(100, 600, 10, 'px') }] },
         { name: 'map_tiles', selector: { text: {} } },
       ] },
       { type: 'expandable', name: 'three', flatten: true, title: PG_LABELS[this._lang].three_h, schema: [
