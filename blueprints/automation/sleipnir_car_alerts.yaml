@@ -1,0 +1,161 @@
+blueprint:
+  name: Sleipnir – Auto-Warnungen (nachts entriegelt, Regen bei offenem Fenster, Frost)
+  description: >
+    Schickt eine Push-Nachricht aufs Handy, wenn das Auto nachts länger entriegelt ist,
+    wenn Regen angesagt ist und ein Fenster offen steht, und morgens bei Frostgefahr.
+    Gehört zur Sleipnir Car Card (https://github.com/muhkuh666/Sleipnir-Car-Card).
+  domain: automation
+  source_url: https://github.com/muhkuh666/Sleipnir-Car-Card/blob/main/blueprints/automation/sleipnir_car_alerts.yaml
+  input:
+    notify_device:
+      name: Handy
+      description: Gerät der Home-Assistant-App, das die Nachricht bekommt
+      selector:
+        device:
+          integration: mobile_app
+    lock_entity:
+      name: Verriegelung
+      description: >
+        lock-Entität oder binary_sensor der Gerätklasse „lock“
+        (z. B. binary_sensor.a4_doors_lock – „Ein“ bedeutet entriegelt)
+      selector:
+        entity:
+          domain: [lock, binary_sensor]
+    unlocked_minutes:
+      name: Entriegelt seit (Minuten)
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 240
+          unit_of_measurement: min
+    only_at_night:
+      name: Nur nachts warnen (Sonne unter dem Horizont)
+      default: true
+      selector:
+        boolean: {}
+    windows_entity:
+      name: Fenster (gesamt)
+      description: binary_sensor, der „Ein“ meldet, wenn ein Fenster offen ist (z. B. binary_sensor.a4_windows)
+      selector:
+        entity:
+          domain: binary_sensor
+    weather_entity:
+      name: Wetter
+      selector:
+        entity:
+          domain: weather
+    rain_probability:
+      name: Regenwarnung ab Wahrscheinlichkeit
+      default: 50
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 5
+          unit_of_measurement: "%"
+    frost_check_time:
+      name: Uhrzeit Frost-Check
+      default: "06:15:00"
+      selector:
+        time: {}
+    frost_temperature:
+      name: Frost ab (°C, Tiefstwert der nächsten Stunden)
+      default: 1
+      selector:
+        number:
+          min: -10
+          max: 10
+          step: 0.5
+          unit_of_measurement: "°C"
+
+mode: queued
+max: 5
+
+variables:
+  only_at_night: !input only_at_night
+  weather_entity: !input weather_entity
+  windows_entity: !input windows_entity
+  rain_probability: !input rain_probability
+  frost_temperature: !input frost_temperature
+  unlocked_minutes: !input unlocked_minutes
+
+triggers:
+  - trigger: state
+    entity_id: !input lock_entity
+    to:
+      - unlocked
+      - "on"
+    for:
+      minutes: !input unlocked_minutes
+    id: unlocked
+  - trigger: time_pattern
+    minutes: 0
+    id: rain_check
+  - trigger: state
+    entity_id: !input windows_entity
+    to: "on"
+    for:
+      minutes: 2
+    id: rain_check
+  - trigger: time
+    at: !input frost_check_time
+    id: frost_check
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: unlocked
+          - condition: template
+            value_template: "{{ not only_at_night or is_state('sun.sun', 'below_horizon') }}"
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: "🔓 Auto ist entriegelt"
+            message: "Dein Auto ist seit {{ unlocked_minutes }} Minuten entriegelt."
+
+      - conditions:
+          - condition: trigger
+            id: rain_check
+          - condition: template
+            value_template: "{{ is_state(windows_entity, 'on') }}"
+        sequence:
+          - action: weather.get_forecasts
+            target:
+              entity_id: !input weather_entity
+            data:
+              type: hourly
+            response_variable: fc
+          - variables:
+              next3: "{{ (fc[weather_entity].forecast if fc is defined and weather_entity in fc else [])[:3] }}"
+              prob: "{{ next3 | map(attribute='precipitation_probability') | map('int', 0) | list | max(default=0) }}"
+          - condition: template
+            value_template: "{{ prob | int >= rain_probability | int }}"
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: "🌧️ Regen angesagt – Fenster offen!"
+            message: "Regenwahrscheinlichkeit {{ prob }} % in den nächsten Stunden, am Auto ist ein Fenster offen."
+
+      - conditions:
+          - condition: trigger
+            id: frost_check
+        sequence:
+          - action: weather.get_forecasts
+            target:
+              entity_id: !input weather_entity
+            data:
+              type: hourly
+            response_variable: fc
+          - variables:
+              next6: "{{ (fc[weather_entity].forecast if fc is defined and weather_entity in fc else [])[:6] }}"
+              tmin: "{{ next6 | map(attribute='temperature') | map('float', 99) | list | min(default=99) }}"
+          - condition: template
+            value_template: "{{ tmin | float(99) <= frost_temperature | float }}"
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: "❄️ Frost – Scheiben kratzen"
+            message: "Bis zu {{ tmin }} °C – plane ein paar Minuten mehr ein."

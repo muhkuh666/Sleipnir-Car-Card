@@ -1,5 +1,5 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.0.0';
+const PG_VERSION = '1.1.0';
 
 /* ------------------------------------------------------------------ i18n */
 const PG_T = {
@@ -20,6 +20,11 @@ const PG_T = {
     a_oil: 'Ölstand prüfen', a_insp: 'Inspektion bald fällig', a_oilc: 'Ölwechsel bald fällig', a_brake: 'Feststellbremse gelöst',
     no_device: 'Bitte im Karten-Editor dein Fahrzeug (Gerät) auswählen.', confirm: '{a} wirklich ausführen?',
     view3d: '3D', viewphoto: 'Foto', drag: 'Ziehen zum Drehen', home: 'Zuhause', away: 'Unterwegs', service_state: 'Service-Status',
+    consumption: 'Verbrauch', location: 'Standort', cons_avg: 'Ø Verbrauch', cost_30: 'Kosten 30 Tage', cost_100: 'Kosten / 100 km', cheapest: 'Günstigster {f}',
+    refuels: 'Tankstopps', refuel_none: 'Keine Tankstopps im Zeitraum erkannt', liters: 'Liter', km_per_day: 'Kilometer pro Tag', avg: 'Ø', total: 'Summe',
+    no_hist: 'Noch keine Verlaufsdaten – der Recorder braucht ein paar Tage.', loading: 'Lade Verlaufsdaten …', distance_home: 'Entfernung nach Hause', since: 'Seit',
+    open_map: 'In Karte öffnen', bat_trend: '12-V-Batterie – Verlauf', per_week: 'pro Woche', a_frost: 'Frost ({v}) – Scheiben kratzen, ein paar Minuten früher los',
+    a_rain: 'Regen erwartet ({v}) – Fenster sind offen!', a_night: 'Nachts seit {v} Min. entriegelt', a_bat_trend: 'Batterie baut ab ({v} pro Woche)', period: '{d} Tage', est: 'geschätzt', price_now: 'zum aktuellen Preis', closed_st: 'geschlossen',
     levels: 'Füllstände', fuel_l: 'Kraftstoff', battery: 'Batterie 12 V', coolant: 'Kühlmittel', washer: 'Wischwasser', brake_fluid: 'Bremsflüssigkeit', tyres: 'Reifendruck', a_bat: 'Batterie schwach ({v})',
     freshness: 'Daten', windows: 'Fenster', doors_h: 'Türen', locks: 'Schlösser', other: 'Weitere', temp: 'Außentemperatur',
   },
@@ -40,6 +45,11 @@ const PG_T = {
     a_oil: 'Check oil level', a_insp: 'Inspection due soon', a_oilc: 'Oil change due soon', a_brake: 'Parking brake released',
     no_device: 'Please select your vehicle (device) in the card editor.', confirm: 'Really {a}?',
     view3d: '3D', viewphoto: 'Photo', drag: 'Drag to rotate', home: 'Home', away: 'Away', service_state: 'Service status',
+    consumption: 'Consumption', location: 'Location', cons_avg: 'Ø consumption', cost_30: 'Cost 30 days', cost_100: 'Cost / 100 km', cheapest: 'Cheapest {f}',
+    refuels: 'Refuels', refuel_none: 'No refuels detected in this period', liters: 'litres', km_per_day: 'Kilometres per day', avg: 'Ø', total: 'Total',
+    no_hist: 'No history yet – the recorder needs a few days.', loading: 'Loading history …', distance_home: 'Distance to home', since: 'Since',
+    open_map: 'Open map', bat_trend: '12 V battery – trend', per_week: 'per week', a_frost: 'Frost ({v}) – scrape windows, leave a few minutes early',
+    a_rain: 'Rain expected ({v}) – windows are open!', a_night: 'Unlocked at night for {v} min', a_bat_trend: 'Battery declining ({v} per week)', period: '{d} days', est: 'estimated', price_now: 'at current price', closed_st: 'closed',
     levels: 'Fluid levels', fuel_l: 'Fuel', battery: '12 V battery', coolant: 'Coolant', washer: 'Washer fluid', brake_fluid: 'Brake fluid', tyres: 'Tyre pressure', a_bat: 'Battery low ({v})',
     freshness: 'Data', windows: 'Windows', doors_h: 'Doors', locks: 'Locks', other: 'More', temp: 'Outside temperature',
   },
@@ -65,7 +75,8 @@ const ANYPOS = /(vorne|hinten|left|right|front|rear|\bv[lr]\b|\bh[lr]\b)/;
 const BS = ['binary_sensor', 'sensor'];
 const r = (key, domains, inc, exc, multi) => ({ key, domains, test: (t) => inc.test(t) && !(exc && exc.test(t)), multi });
 const PG_RULES = [
-  r('fuel', ['sensor'], /(tank ?fue?llstand|tank level|fuel level|kraftstoff|primary engine percent|fuel percent)/, /(genauigkeit|accuracy)/),
+  r('fuel', ['sensor'], /(tank ?fue?llstand|tank level|fuel level|kraftstoff)/, /(genauigkeit|accuracy)/),
+  r('fuel', ['sensor'], /(primary engine percent|fuel percent)/),
   r('range', ['sensor'], /(reichweite kombiniert|combined range|hybrid range|total range|gesamtreichweite)/),
   r('range', ['sensor'], /(^| )(range|reichweite)( |$)/, /(adblue|scr|primae?r|primary|electric|elektr|secondary|sekund)/),
   r('range_primary', ['sensor'], /(reichweite primae?r|primary engine range|primary range|fuel range)/),
@@ -120,7 +131,12 @@ const PG_KEYS = [...new Set(PG_RULES.map((x) => x.key))];
 const PG_DEFAULTS = {
   devices: [], name: '', subtitle: '', image: '', view: 'photo', show_view_toggle: true, auto_rotate: true,
   stage_height: 230, show_actions: true, show_alerts: true, show_tilt: true,
-  tabs: ['overview', 'doors', 'service', 'trips', 'details'], default_tab: 'overview',
+  tabs: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'], default_tab: 'overview',
+  day_night: true, tank_capacity_l: 54, fuel_type: 'diesel', fuel_price_entities: [], weather_entity: '', history_days: 30, refuel_threshold: 5,
+  map_zoom: 15, map_height: 200, map_tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', map_dark: true,
+  frost_temp: 3, rain_probability: 50, night_unlocked_minutes: 10, battery_trend_warn: 2,
+  wheel_front_x: 17.5, wheel_rear_x: 79.4, wheel_y: 76.3, wheel_radius: 7, door_front_start: 30, door_split: 54.5, door_rear_end: 77.5,
+  door_top: 7, door_bottom: 83, belt_line: 33, door_angle: 55, rotate_speed: 20, zoom_3d: 1,
   accent_color: [0, 176, 255], warn_color: [255, 82, 82], ok_color: [76, 200, 120], body_color: [22, 24, 28],
   inspection_interval_km: 30000, inspection_interval_days: 730, oil_interval_km: 30000, oil_interval_days: 730,
   low_fuel: 15, low_adblue_km: 1500, adblue_max_km: 15000, low_battery: 30, warn_service_km: 1500, warn_service_days: 30,
@@ -131,15 +147,16 @@ const PG_DEFAULTS = {
 /* -------------------------------------------------------------- 3D renderer */
 class PgCar3D {
   constructor(canvas, img, opts) {
-    this.c = canvas; this.img = img; this.o = opts; this.yaw = -0.65; this.elev = 0.32; this.t0 = performance.now();
-    this.state = { dl: [0, 0, 0, 0], dr: [0, 0, 0, 0], hood: 0, trunk: 0, lights: 0 };
+    this.c = canvas; this.img = img; this.o = opts; this.yaw = -0.65; this.elev = 0.3; this.t0 = performance.now();
+    this.state = { dl: [0, 0, 0, 0], dr: [0, 0, 0, 0], hood: 0, trunk: 0, lights: 0, moving: 0 };
+    this.ang = [0, 0, 0, 0]; this.spin = 0;
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) throw new Error('no webgl');
     this.gl = gl; this._build(); this._bind();
     this._loop = this._loop.bind(this); this.raf = requestAnimationFrame(this._loop);
   }
   _build() {
-    const gl = this.gl, img = this.img;
+    const gl = this.gl, img = this.img, o = this.o;
     const sw = 300, sh = Math.max(20, Math.round(img.naturalHeight * sw / img.naturalWidth));
     const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh;
     const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, sw, sh);
@@ -151,16 +168,17 @@ class PgCar3D {
       for (let y = sh - 1; y >= 0; y--) { if (a[(y * sw + x) * 4 + 3] > 200) { bot = y; break; } }
       cols.push(top >= 0 && bot > top ? [top / sh, (bot + 1) / sh] : null);
     }
-    let i0 = cols.findIndex((c) => c), i1 = cols.length - 1 - [...cols].reverse().findIndex((c) => c);
+    const i0 = cols.findIndex((c) => c), i1 = cols.length - 1 - [...cols].reverse().findIndex((c) => c);
     if (i0 < 0) throw new Error('empty image');
     const N = 120, M = 22, K = 10, L = 4.7, H = L * sh / sw;
     const u0 = i0 / sw, u1 = (i1 + 1) / sw;
     let vmax = 0; for (let i = i0; i <= i1; i++) if (cols[i]) vmax = Math.max(vmax, cols[i][1]);
     const smooth = (e) => { e = Math.min(1, Math.max(0, e)); return e * e * (3 - 2 * e); };
-    const P = [], UV = [], CAP = [], IDX = [];
+    const P = [], UV = [], CAP = [], DOOR = [], HNG = [], IDX = [];
+    const push = (x, y, z, u, v, cap, door = -1, hx = 0, hz = 0) => { P.push(x, y, z); UV.push(u, v); CAP.push(cap); DOOR.push(door); HNG.push(hx, hz); };
     const colAt = (u) => { let i = Math.round(u * sw); i = Math.min(i1, Math.max(i0, i)); for (let d = 0; d < 6; d++) { if (cols[i + d]) return cols[i + d]; if (cols[i - d]) return cols[i - d]; } return [0.5, 0.5]; };
-    const belt = this.o.belt || 0.33;
-    const hw = (u, v, top, bot) => {
+    const belt = o.belt || 0.33;
+    const hw = (u, v, top) => {
       const rel = (v - top) / Math.max(0.001, (belt - top));
       let w = v < belt ? 0.70 + 0.30 * smooth(rel) : 1;
       if (v > 0.86) w *= 0.93;
@@ -169,56 +187,82 @@ class PgCar3D {
       return 0.9 * w;
     };
     const X = (u) => (u - (u0 + u1) / 2) * L; const Y = (v) => (vmax - v) * H;
-    const grid = (side) => {
-      const base = P.length / 3;
-      for (let i = 0; i < N; i++) {
-        const u = u0 + (u1 - u0) * i / (N - 1); const [top, bot] = colAt(u);
-        for (let j = 0; j < M; j++) {
-          const v = top + (bot - top) * j / (M - 1);
-          P.push(X(u), Y(v), side * hw(u, v, top, bot)); UV.push(u, v); CAP.push(0);
-        }
-      }
-      for (let i = 0; i < N - 1; i++) for (let j = 0; j < M - 1; j++) {
-        const a0 = base + i * M + j, b0 = a0 + M;
+    const quads = (base, nu, nv, side) => {
+      for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) {
+        const a0 = base + i * nv + j, b0 = a0 + nv;
         if (side > 0) IDX.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); else IDX.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1);
       }
     };
-    grid(1); grid(-1);
-    const cap = (bottom) => {
+    // body sides
+    for (const side of [1, -1]) {
       const base = P.length / 3;
       for (let i = 0; i < N; i++) {
         const u = u0 + (u1 - u0) * i / (N - 1); const [top, bot] = colAt(u);
-        const v = bottom ? bot : top; const w = hw(u, v, top, bot);
+        for (let j = 0; j < M; j++) { const v = top + (bot - top) * j / (M - 1); push(X(u), Y(v), side * hw(u, v, top), u, v, 0); }
+      }
+      quads(base, N, M, side);
+    }
+    // roof + floor caps
+    for (const bottom of [false, true]) {
+      const base = P.length / 3;
+      for (let i = 0; i < N; i++) {
+        const u = u0 + (u1 - u0) * i / (N - 1); const [top, bot] = colAt(u);
+        const v = bottom ? bot : top; const w = hw(u, v, top);
         for (let k = 0; k < K; k++) {
-          const s = k / (K - 1); const z = w * (1 - 2 * s);
-          const bulge = bottom ? 0 : Math.sin(Math.PI * s) * 0.06;
-          P.push(X(u), Y(v) + bulge, z); UV.push(u, v); CAP.push(bottom ? 2 : 1);
+          const s = k / (K - 1);
+          push(X(u), Y(v) + (bottom ? 0 : Math.sin(Math.PI * s) * 0.06), w * (1 - 2 * s), u, v, bottom ? 2 : 1);
         }
       }
-      for (let i = 0; i < N - 1; i++) for (let k = 0; k < K - 1; k++) {
-        const a0 = base + i * K + k, b0 = a0 + K;
-        if (!bottom) IDX.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1); else IDX.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1);
+      quads(base, N, K, bottom ? 1 : -1);
+    }
+    // doors (separate panels that swing open around the front hinge)
+    const DR = o.doors;
+    for (const side of [1, -1]) {
+      DR.forEach(([ua, ub], k) => {
+        const idx = side > 0 ? k : 2 + k, base = P.length / 3, NU = 16, NV = 14;
+        const hx = X(ua), hz = side * 0.86;
+        for (let i = 0; i < NU; i++) {
+          const u = ua + (ub - ua) * i / (NU - 1); const [top, bot] = colAt(u);
+          const va = Math.max(top + 0.012, o.door_top), vb = Math.min(bot - 0.02, o.door_bottom);
+          for (let j = 0; j < NV; j++) { const v = va + (vb - va) * j / (NV - 1); push(X(u), Y(v), side * (hw(u, v, top) + 0.014), u, v, 0, idx, hx, hz); }
+        }
+        quads(base, NU, NV, side);
+      });
+    }
+    // wheels: tyre ring + rotating rim disc textured from the photo
+    const SEG = 36, R = o.wheel_r * L;
+    for (const wu of [o.wheel_f, o.wheel_b]) for (const side of [1, -1]) {
+      const cxw = X(wu), cyw = Y(o.wheel_y), zo = side * 0.885, zi = side * 0.55;
+      const base = P.length / 3;
+      for (let k = 0; k <= SEG; k++) {
+        const t = 2 * Math.PI * k / SEG, x = cxw + R * Math.cos(t), y = cyw + R * Math.sin(t);
+        push(x, y, zo, 0, 0, 5); push(x, y, zi, 0, 0, 5);
       }
-    };
-    cap(false); cap(true);
-    // ground quad
+      for (let k = 0; k < SEG; k++) { const a0 = base + 2 * k; if (side > 0) IDX.push(a0, a0 + 2, a0 + 1, a0 + 1, a0 + 2, a0 + 3); else IDX.push(a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2); }
+      const c0 = P.length / 3; push(cxw, cyw, zo + side * 0.004, 0, 0, 4);
+      for (let k = 0; k <= SEG; k++) {
+        const t = 2 * Math.PI * k / SEG;
+        push(cxw + R * Math.cos(t), cyw + R * Math.sin(t), zo + side * 0.004, (R * Math.cos(t)) / L, -(R * Math.sin(t)) / H, 4);
+      }
+      for (let k = 0; k < SEG; k++) { if (side > 0) IDX.push(c0, c0 + 1 + k, c0 + 2 + k); else IDX.push(c0, c0 + 2 + k, c0 + 1 + k); }
+    }
+    // ground
     const gb = P.length / 3, gx = L * 0.75, gz = 1.9;
-    P.push(-gx, -0.002, -gz, gx, -0.002, -gz, gx, -0.002, gz, -gx, -0.002, gz);
-    UV.push(0, 0, 1, 0, 1, 1, 0, 1); CAP.push(3, 3, 3, 3);
+    push(-gx, -0.002, -gz, 0, 0, 3); push(gx, -0.002, -gz, 1, 0, 3); push(gx, -0.002, gz, 1, 1, 3); push(-gx, -0.002, gz, 0, 1, 3);
     this.groundStart = IDX.length; IDX.push(gb, gb + 2, gb + 1, gb, gb + 3, gb + 2);
     // normals
     const Nn = new Float32Array(P.length);
     for (let t = 0; t < this.groundStart; t += 3) {
-      const [ia, ib, ic] = [IDX[t] * 3, IDX[t + 1] * 3, IDX[t + 2] * 3];
+      const ia = IDX[t] * 3, ib = IDX[t + 1] * 3, ic = IDX[t + 2] * 3;
       const e1 = [P[ib] - P[ia], P[ib + 1] - P[ia + 1], P[ib + 2] - P[ia + 2]];
       const e2 = [P[ic] - P[ia], P[ic + 1] - P[ia + 1], P[ic + 2] - P[ia + 2]];
       const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
       for (const q of [ia, ib, ic]) { Nn[q] += n[0]; Nn[q + 1] += n[1]; Nn[q + 2] += n[2]; }
     }
     for (let q = gb * 3; q < P.length; q += 3) Nn[q + 1] = 1;
-    this.count = IDX.length; this.L = L; this.H = H;
+    this.L = L; this.H = H; this.count = IDX.length;
     const buf = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
-    this.bP = buf(new Float32Array(P)); this.bN = buf(Nn); this.bU = buf(new Float32Array(UV)); this.bC = buf(new Float32Array(CAP));
+    this.bufs = { p: [buf(new Float32Array(P)), 3], n: [buf(Nn), 3], uv: [buf(new Float32Array(UV)), 2], cap: [buf(new Float32Array(CAP)), 1], door: [buf(new Float32Array(DOOR)), 1], hinge: [buf(new Float32Array(HNG)), 2] };
     this.bI = buf(new Uint16Array(IDX), gl.ELEMENT_ARRAY_BUFFER);
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -227,49 +271,59 @@ class PgCar3D {
   }
   _bind() {
     const gl = this.gl;
-    const vs = `attribute vec3 p;attribute vec3 n;attribute vec2 uv;attribute float cap;
-      uniform mat4 mvp;uniform mat4 model;varying vec3 vN;varying vec2 vUv;varying float vCap;varying vec3 vP;varying float vSide;varying vec2 vG;
-      void main(){vN=(model*vec4(n,0.)).xyz;vUv=uv;vCap=cap;vP=(model*vec4(p,1.)).xyz;vSide=p.z;vG=p.xz;gl_Position=mvp*vec4(p,1.);}`;
+    const vs = `attribute vec3 p;attribute vec3 n;attribute vec2 uv;attribute float cap;attribute float door;attribute vec2 hinge;
+      uniform mat4 mvp;uniform mat4 model;uniform vec4 dang;
+      varying vec3 vN;varying vec2 vUv;varying float vCap;varying vec3 vP;varying float vSide;varying vec2 vG;varying float vDoor;
+      void main(){vec3 pp=p;vec3 nn=n;
+        if(door>-.5){float a=door<.5?dang.x:(door<1.5?dang.y:(door<2.5?dang.z:dang.w));float c=cos(a),s=sin(a);
+          vec2 d=pp.xz-hinge;pp.xz=hinge+vec2(d.x*c+d.y*s,-d.x*s+d.y*c);nn.xz=vec2(nn.x*c+nn.z*s,-nn.x*s+nn.z*c);}
+        vN=(model*vec4(nn,0.)).xyz;vUv=uv;vCap=cap;vDoor=door;vP=(model*vec4(pp,1.)).xyz;vSide=p.z;vG=p.xz;gl_Position=mvp*vec4(pp,1.);}`;
     const fs = `precision mediump float;
-      uniform sampler2D tex;uniform vec3 eye;uniform vec4 dl;uniform vec4 dr;uniform vec2 ht;uniform float t;uniform float lights;uniform vec3 body;uniform vec3 warn;uniform vec4 hl;uniform vec2 gs;
-      varying vec3 vN;varying vec2 vUv;varying float vCap;varying vec3 vP;varying float vSide;varying vec2 vG;
+      uniform sampler2D tex;uniform vec3 eye;uniform vec4 dl;uniform vec4 dr;uniform vec2 ht;uniform float t;uniform float lights;uniform vec3 body;uniform vec3 warn;
+      uniform vec4 hl;uniform vec2 gs;uniform vec4 wc;uniform vec2 sc;uniform float spin;uniform vec4 drx;uniform vec2 dv;uniform vec4 wn;
+      varying vec3 vN;varying vec2 vUv;varying float vCap;varying vec3 vP;varying float vSide;varying vec2 vG;varying float vDoor;
       float box(vec2 u,vec4 r){return step(r.x,u.x)*step(u.x,r.z)*step(r.y,u.y)*step(u.y,r.w);}
       void main(){
-        if(vCap>2.5){float d=length(vG/gs);float a=smoothstep(1.,.15,d)*.55;gl_FragColor=vec4(0.,0.,0.,a);return;}
-        vec3 N=normalize(vN);vec3 L1=normalize(vec3(-.35,.9,.45));vec3 L2=normalize(vec3(.6,.4,-.7));vec3 V=normalize(eye-vP);
+        if(vCap>2.5&&vCap<3.5){float d=length(vG/gs);gl_FragColor=vec4(0.,0.,0.,smoothstep(1.,.15,d)*.55);return;}
+        vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
+        vec3 L1=normalize(vec3(-.35,.9,.45));vec3 L2=normalize(vec3(.6,.4,-.7));vec3 V=normalize(eye-vP);
         float diff=max(dot(N,L1),0.)+.35*max(dot(N,L2),0.);
         float spec=pow(max(dot(reflect(-L1,N),V),0.),48.)+.5*pow(max(dot(reflect(-L2,N),V),0.),24.);
         float fres=pow(1.-max(dot(N,V),0.),3.);
-        vec3 col;
-        if(vCap>.5){col=body*(.45+.7*diff)+spec*.55+fres*.18;}
-        else{vec4 c=texture2D(tex,vUv);
-          vec3 glass=vec3(.04,.06,.09);
-          vec3 base=mix(glass,c.rgb,c.a);
-          col=base*(.85+.3*diff)+spec*.22+fres*.12;
-          if(c.a<.6){col+=vec3(.25,.32,.42)*fres*.8;}}
         float pulse=.5+.5*sin(t*5.);
         vec4 d=vSide>0.?dl:dr;
-        float m=0.;
-        if(vCap<.5){
-          m+=d.x*box(vUv,vec4(.30,.06,.545,.86));m+=d.y*box(vUv,vec4(.545,.06,.775,.86));
-          m+=d.z*box(vUv,vec4(.33,.06,.55,.31));m+=d.w*box(vUv,vec4(.555,.06,.73,.31));}
-        m+=ht.x*step(vUv.x,.30)*step(vCap,1.5)*step(.5,vCap+step(vUv.y,.55)*0.);
-        m+=ht.x*step(vUv.x,.30)*step(vCap,1.5)*step(vCap,.5)*step(vUv.y,.55);
-        m+=ht.y*step(.86,vUv.x)*step(vCap,1.5);
-        col=mix(col,warn,clamp(m,0.,1.)*(.35+.4*pulse));
+        vec3 col;
+        if(vCap>4.5){col=vec3(.035)*(.6+.6*diff)+spec*.12;}
+        else if(vCap>3.5){vec2 cen=vG.x<0.?wc.xy:wc.zw;vec2 o=vUv*sc;float cs=cos(spin),sn=sin(spin);o=vec2(o.x*cs-o.y*sn,o.x*sn+o.y*cs);
+          vec4 c=texture2D(tex,cen+o/sc);col=mix(vec3(.03),c.rgb,c.a)*(.8+.35*diff)+spec*.3;}
+        else if(vCap>.5){col=body*(.45+.7*diff)+spec*.55+fres*.18;}
+        else{vec4 c=texture2D(tex,vUv);vec3 base=mix(vec3(.04,.06,.09),c.rgb,c.a);
+          col=base*(.85+.3*diff)+spec*.22+fres*.12;if(c.a<.6)col+=vec3(.25,.32,.42)*fres*.8;
+          vec4 fd=vec4(drx.x,dv.x,drx.y,dv.y);vec4 rd=vec4(drx.z,dv.x,drx.w,dv.y);
+          if(vDoor<-.5){
+            float intr=d.x*box(vUv,fd)+d.y*box(vUv,rd);
+            col=mix(col,vec3(.08,.07,.065)*(.5+.6*diff),clamp(intr,0.,1.));
+            float m=d.z*box(vUv,wn)*(1.-d.x)+d.w*box(vUv,vec4(wn.z+.005,wn.y,drx.w-.04,wn.w))*(1.-d.y);
+            m+=ht.x*step(vUv.x,drx.x)*step(vUv.y,.55);m+=ht.y*step(drx.w+.08,vUv.x);
+            col=mix(col,warn,clamp(m,0.,1.)*(.35+.4*pulse));
+          }else{
+            float op=vDoor<.5?dl.x:(vDoor<1.5?dl.y:(vDoor<2.5?dr.x:dr.y));
+            if(!gl_FrontFacing)col=col*.3+vec3(.05);
+            col=mix(col,warn,op*.22*pulse);
+          }
+        }
+        if(vCap>.5&&vCap<1.5){col=mix(col,warn,clamp(ht.x*step(vUv.x,drx.x)+ht.y*step(drx.w+.08,vUv.x),0.,1.)*(.35+.4*pulse));}
         vec2 a=vec2(1.,.33);
-        float g=lights*(smoothstep(.045,.0,distance(vUv*a,hl.xy*a))+smoothstep(.035,.0,distance(vUv*a,hl.zw*a))*.9);
-        col+=g*mix(vec3(1.,.95,.8),vec3(1.,.15,.1),step(.5,vUv.x))*1.6;
+        if(vCap<.5){float g=lights*(smoothstep(.045,.0,distance(vUv*a,hl.xy*a))+smoothstep(.035,.0,distance(vUv*a,hl.zw*a))*.9);
+          col+=g*mix(vec3(1.,.95,.8),vec3(1.,.15,.1),step(.5,vUv.x))*1.6;}
         gl_FragColor=vec4(col,1.);}`;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     this.pr = pr; gl.useProgram(pr);
-    const at = (name, b, size) => { const l = gl.getAttribLocation(pr, name); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); };
-    at('p', this.bP, 3); at('n', this.bN, 3); at('uv', this.bU, 2); at('cap', this.bC, 1);
+    for (const [name, [b, size]] of Object.entries(this.bufs)) { const l = gl.getAttribLocation(pr, name); if (l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bI);
-    this.u = {}; for (const n of ['mvp', 'model', 'tex', 'eye', 'dl', 'dr', 'ht', 't', 'lights', 'body', 'warn', 'hl', 'gs']) this.u[n] = gl.getUniformLocation(pr, n);
-    // pointer rotation
+    this.u = {}; for (const n of ['mvp', 'model', 'tex', 'eye', 'dl', 'dr', 'ht', 't', 'lights', 'body', 'warn', 'hl', 'gs', 'wc', 'sc', 'spin', 'dang', 'drx', 'dv', 'wn']) this.u[n] = gl.getUniformLocation(pr, n);
     const c = this.c; let drag = null;
     c.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, elev: this.elev }; this.userTs = performance.now(); c.setPointerCapture(e.pointerId); });
     c.addEventListener('pointermove', (e) => { if (!drag) return; this.yaw = drag.yaw + (e.clientX - drag.x) * 0.012; this.elev = Math.min(1.2, Math.max(0.02, drag.elev + (e.clientY - drag.y) * 0.006)); this.userTs = performance.now(); });
@@ -279,35 +333,38 @@ class PgCar3D {
   _loop(now) {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this._loop);
-    const gl = this.gl, c = this.c, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const gl = this.gl, c = this.c, o = this.o, dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
     if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    const dt = (now - (this.last || now)) / 1000; this.last = now;
-    if (this.o.auto_rotate && (!this.userTs || now - this.userTs > 4000)) this.yaw += dt * 0.35;
+    const dt = Math.min(0.1, (now - (this.last || now)) / 1000); this.last = now;
+    const s = this.state;
+    if (o.auto_rotate && (!this.userTs || now - this.userTs > 4000)) this.yaw += dt * o.rotate_speed;
+    if (s.moving) this.spin += dt * 7;
+    const tgt = [-s.dl[0], -s.dl[1], s.dr[0], s.dr[1]].map((x) => x * o.door_angle);
+    for (let i = 0; i < 4; i++) this.ang[i] += (tgt[i] - this.ang[i]) * Math.min(1, dt * 4);
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const asp = w / h, f = 1 / Math.tan((26 * Math.PI / 180) / 2);
-    const dist = Math.max(11, 17.5 / Math.min(asp, 2.2));
-    const n = 0.1, fa = 60;
+    const dist = Math.max(11, 17.5 / Math.min(asp, 2.2)) / (o.zoom || 1);
+    const n = 0.1, fa = 80;
     const proj = [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), ce = Math.cos(this.elev), se = Math.sin(this.elev);
     const model = [cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1];
     const ty = this.H * 0.18;
     const eye = [0, ty + dist * se, dist * ce];
-    // lookAt(eye -> (0,ty,0)), column-major
-    const zx = 0, zy = se, zz = ce; // forward axis (eye - target) normalized
-    const xx = 1, xy = 0, xz = 0;
-    const yx = 0, yy = ce, yz = -se;
-    const V = [xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
-      -(xx * eye[0] + xy * eye[1] + xz * eye[2]), -(yx * eye[0] + yy * eye[1] + yz * eye[2]), -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1];
-    const mul = (a, b) => { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; };
+    const V = [1, 0, 0, 0, 0, ce, se, 0, 0, -se, ce, 0, 0, -(ce * eye[1] - se * eye[2]), -(se * eye[1] + ce * eye[2]), 1];
+    const mul = (A, B) => { const r = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) r[j * 4 + i] += A[k * 4 + i] * B[j * 4 + k]; return r; };
     const mvp = mul(proj, mul(V, model));
-    const u = this.u, s = this.state, t = (now - this.t0) / 1000;
+    const u = this.u, t = (now - this.t0) / 1000;
     gl.uniformMatrix4fv(u.mvp, false, new Float32Array(mvp)); gl.uniformMatrix4fv(u.model, false, new Float32Array(model));
     gl.uniform3fv(u.eye, eye); gl.uniform4fv(u.dl, s.dl); gl.uniform4fv(u.dr, s.dr); gl.uniform2f(u.ht, s.hood, s.trunk);
-    gl.uniform1f(u.t, t); gl.uniform1f(u.lights, s.lights); gl.uniform3fv(u.body, this.o.body); gl.uniform3fv(u.warn, this.o.warn);
-    gl.uniform4f(u.hl, this.o.hl[0], this.o.hl[1], this.o.hl[2], this.o.hl[3]); gl.uniform2f(u.gs, this.L * 0.62, 1.35);
+    gl.uniform1f(u.t, t); gl.uniform1f(u.lights, s.lights); gl.uniform3fv(u.body, o.body); gl.uniform3fv(u.warn, o.warn);
+    gl.uniform4f(u.hl, o.hl[0], o.hl[1], o.hl[2], o.hl[3]); gl.uniform2f(u.gs, this.L * 0.62, 1.35);
+    gl.uniform4f(u.wc, o.wheel_f, o.wheel_y, o.wheel_b, o.wheel_y); gl.uniform2f(u.sc, this.L, this.H); gl.uniform1f(u.spin, this.spin);
+    gl.uniform4fv(u.dang, this.ang);
+    gl.uniform4f(u.drx, o.doors[0][0], o.doors[0][1], o.doors[1][0], o.doors[1][1]); gl.uniform2f(u.dv, o.door_top, o.door_bottom);
+    gl.uniform4f(u.wn, o.doors[0][0] + 0.03, o.door_top, o.doors[0][1], o.belt);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(u.tex, 0);
     gl.depthMask(false); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, this.groundStart * 2); gl.depthMask(true);
     gl.drawElements(gl.TRIANGLES, this.groundStart, gl.UNSIGNED_SHORT, 0);
@@ -339,7 +396,7 @@ class SleipnirCarCard extends HTMLElement {
   }
   set hass(h) { this._hass = h; this._render(); }
   connectedCallback() {
-    this._timer = setInterval(() => { this._sig = null; this._render(); }, 30000);
+    this._timer = setInterval(() => { this._minute = Math.floor(Date.now() / 60000); this._render(); }, 30000);
     if (this._built) { this._built = false; this._render(); }
   }
   disconnectedCallback() { clearInterval(this._timer); this._kill3d(); }
@@ -424,6 +481,124 @@ class SleipnirCarCard extends HTMLElement {
     this._map = map; this._cand = cand; this._mapEnt = h.entities; this._mapStates = Object.keys(h.states).length;
   }
 
+  /* ---- history / forecast */
+  async _loadData() {
+    const h = this._hass, c = this._config; if (!h?.callWS || this._loadingData) return;
+    const now = Date.now();
+    if (this._dataTs && now - this._dataTs < 15 * 60000 && this._dataKey === JSON.stringify([c.devices, c.entities, c.history_days, c.weather_entity])) return;
+    this._loadingData = true;
+    const data = { series: {}, fc: null };
+    try {
+      const days = Math.max(2, Number(c.history_days) || 30);
+      const start = new Date(now - days * 86400000).toISOString(), end = new Date(now).toISOString();
+      const ids = [...new Set(['fuel', 'mileage', 'battery', 'battery_v'].map((k) => this._map[k]).filter((e) => typeof e === 'string'))];
+      if (ids.length) {
+        const [stats, hist] = await Promise.all([
+          h.callWS({ type: 'recorder/statistics_during_period', start_time: start, end_time: end, statistic_ids: ids, period: 'hour', types: ['mean', 'min', 'max', 'state'] }).catch(() => ({})),
+          h.callWS({ type: 'history/history_during_period', start_time: start, end_time: end, entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }).catch(() => ({})),
+        ]);
+        for (const id of ids) data.series[id] = this._series(stats?.[id], hist?.[id]);
+      }
+      const we = c.weather_entity || Object.keys(h.states).find((e) => e.startsWith('weather.'));
+      if (we) {
+        for (const type of ['hourly', 'daily']) {
+          try {
+            const r = await h.callWS({ type: 'call_service', domain: 'weather', service: 'get_forecasts', service_data: { type }, target: { entity_id: we }, return_response: true });
+            const f = r?.response?.[we]?.forecast; if (f && f.length) { data.fc = { type, list: f }; break; }
+          } catch (e) { /* next */ }
+        }
+      }
+    } finally {
+      this._data = data; this._dataTs = Date.now(); this._dataKey = JSON.stringify([c.devices, c.entities, c.history_days, c.weather_entity]);
+      this._loadingData = false; this._sig = null; this._render();
+    }
+  }
+  _series(st, hi) {
+    const hp = (hi || []).map((x) => ({ t: (x.lu ?? x.lc) * 1000, v: parseFloat(x.s) })).filter((q) => q.t && !isNaN(q.v));
+    const sp = (st || []).map((x) => ({ t: typeof x.start === 'number' ? x.start : new Date(x.start).getTime(), v: x.mean ?? x.state ?? x.max }))
+      .filter((q) => q.v !== null && q.v !== undefined && !isNaN(q.v));
+    const first = hp.length ? hp[0].t : Infinity;
+    return [...sp.filter((q) => q.t < first - 3600000), ...hp].sort((a, b) => a.t - b.t);
+  }
+  _ser(key) { const e = this._map[key]; return (typeof e === 'string' && this._data?.series?.[e]) || []; }
+  _valAt(ser, t) { let v = null; for (const q of ser) { if (q.t > t) break; v = q.v; } return v ?? (ser[0]?.v ?? null); }
+  _prices() {
+    const c = this._config, h = this._hass;
+    let ids = [].concat(c.fuel_price_entities || []).filter(Boolean);
+    if (!ids.length) {
+      const ft = pgNorm(c.fuel_type || 'diesel');
+      ids = Object.keys(h.states).filter((e) => e.startsWith('sensor.') && pgNorm(e).includes(ft) && /(€|eur)/i.test(h.states[e].attributes.unit_of_measurement || '')
+        && (/tankerkoenig|station|brand/.test(Object.keys(h.states[e].attributes).join(' ')) || /tankerkoenig/.test(e)));
+    }
+    const list = ids.map((e) => h.states[e]).filter((so) => so && !isNaN(parseFloat(so.state)));
+    const open = list.filter((so) => so.attributes.is_open !== false);
+    const pool = open.length ? open : list;
+    if (!pool.length) return null;
+    const best = pool.reduce((a, b) => (parseFloat(b.state) < parseFloat(a.state) ? b : a));
+    const at = best.attributes;
+    const where = [at.brand, at.street ? `${at.street} ${at.house_number || ''}`.trim() : null, at.city].filter(Boolean).join(', ') || at.station_name || at.friendly_name;
+    return { so: best, price: parseFloat(best.state), where, n: list.length };
+  }
+  _fuelStats() {
+    const c = this._config, cap = Number(c.tank_capacity_l) || 54, thr = Number(c.refuel_threshold) || 5;
+    const fs = this._ser('fuel').filter((q) => q.v >= 0 && q.v <= 100), ms = this._ser('mileage').filter((q) => q.v > 0);
+    if (fs.length < 2) return null;
+    const refuels = []; let cur = null;
+    for (let i = 1; i < fs.length; i++) {
+      const d = fs[i].v - fs[i - 1].v;
+      if (d > 0.5 && cur && fs[i].t - cur.t1 < 3 * 3600000) { cur.to = fs[i].v; cur.t1 = fs[i].t; continue; }
+      if (cur) { if (cur.to - cur.from >= thr) refuels.push(cur); cur = null; }
+      if (d > 0.5) cur = { t: fs[i].t, t1: fs[i].t, from: fs[i - 1].v, to: fs[i].v };
+    }
+    if (cur && cur.to - cur.from >= thr) refuels.push(cur);
+    const rise = refuels.reduce((a, r) => a + (r.to - r.from), 0);
+    const usedPct = fs[0].v - fs[fs.length - 1].v + rise;
+    const t0 = fs[0].t, t1 = Date.now();
+    const km = ms.length ? (this._num('mileage') ?? ms[ms.length - 1].v) - this._valAt(ms, t0) : null;
+    const liters = (usedPct / 100) * cap;
+    const l100 = km && km > 30 && liters > 0 ? (liters / km) * 100 : null;
+    const days = Math.max(1, (t1 - t0) / 86400000);
+    for (const r of refuels) { r.liters = ((r.to - r.from) / 100) * cap; r.km = ms.length ? this._valAt(ms, r.t) : null; }
+    return { l100, liters, km, days, refuels: refuels.reverse(), l30: (liters / days) * 30, km30: km !== null ? (km / days) * 30 : null };
+  }
+  _dailyKm() {
+    const ms = this._ser('mileage'); if (ms.length < 2) return [];
+    const days = Math.max(2, Number(this._config.history_days) || 30), out = [];
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    let prev = this._valAt(ms, day0.getTime() - (days) * 86400000);
+    for (let i = days - 1; i >= 0; i--) {
+      const end = day0.getTime() - (i - 1) * 86400000;
+      const v = i === 0 ? (this._num('mileage') ?? this._valAt(ms, end)) : this._valAt(ms, end);
+      out.push({ d: new Date(end - 86400000), km: v !== null && prev !== null ? Math.max(0, v - prev) : 0 });
+      if (v !== null) prev = v;
+    }
+    return out;
+  }
+  _batTrend() {
+    const key = this._so('battery') ? 'battery' : (this._so('battery_v') ? 'battery_v' : null); if (!key) return null;
+    const ser = this._ser(key); if (ser.length < 4) return null;
+    const byDay = {};
+    for (const q of ser) { const d = Math.floor(q.t / 86400000); (byDay[d] = byDay[d] || []).push(q.v); }
+    const pts = Object.entries(byDay).map(([d, a]) => ({ x: +d, y: a.reduce((s, v) => s + v, 0) / a.length }));
+    if (pts.length < 3) return { key, pts, slope: null };
+    const n = pts.length, mx = pts.reduce((s, q) => s + q.x, 0) / n, my = pts.reduce((s, q) => s + q.y, 0) / n;
+    const slope = pts.reduce((s, q) => s + (q.x - mx) * (q.y - my), 0) / Math.max(1e-9, pts.reduce((s, q) => s + (q.x - mx) ** 2, 0));
+    return { key, pts, slope: slope * 7, volt: (this._so(key).attributes.unit_of_measurement || '').toLowerCase() === 'v' };
+  }
+  _forecast() {
+    const fc = this._data?.fc; if (!fc) return null;
+    const now = Date.now(), list = fc.list.filter((f) => new Date(f.datetime).getTime() > now - 3600000);
+    const next = (hrs) => list.filter((f) => new Date(f.datetime).getTime() < now + hrs * 3600000);
+    const n12 = fc.type === 'hourly' ? next(12) : list.slice(0, 1), n3 = fc.type === 'hourly' ? next(3) : list.slice(0, 1);
+    const temps = n12.flatMap((f) => [f.temperature, f.templow]).filter((v) => typeof v === 'number');
+    return {
+      minT: temps.length ? Math.min(...temps) : null,
+      prob: Math.max(0, ...n3.map((f) => Number(f.precipitation_probability) || 0)),
+      rain: n3.reduce((s, f) => s + (Number(f.precipitation) || 0), 0),
+      unit: this._hass.config?.unit_system?.temperature || '°C',
+    };
+  }
+
   /* ---- vehicle state model */
   _model() {
     const st = { door: {}, win: {}, lock: {} };
@@ -455,7 +630,23 @@ class SleipnirCarCard extends HTMLElement {
   _alerts(st) {
     const c = this._config, a = [];
     if (st.openList.length) a.push({ lvl: 'warn', icon: 'mdi:car-door', text: this._t('a_open', { x: st.openList.join(', ') }) });
-    if (st.unlocked === true && st.moving !== true) a.push({ lvl: 'warn', icon: 'mdi:lock-open-variant', text: this._t('a_unlocked'), key: this._map.lock_main || this._map.lock_fl });
+    if (st.unlocked === true && st.moving !== true) {
+      const lk = this._so('lock_main') || this._so('lock_fl');
+      const mins = lk ? Math.floor((Date.now() - new Date(lk.last_changed || Date.now()).getTime()) / 60000) : 0;
+      const sun = this._hass.states['sun.sun']?.state; const hr = new Date().getHours();
+      const night = sun ? sun === 'below_horizon' : (hr >= 22 || hr < 6);
+      if (night && mins >= (Number(c.night_unlocked_minutes) || 10)) a.push({ lvl: 'warn', icon: 'mdi:weather-night', text: this._t('a_night', { v: mins }), key: lk?.entity_id });
+      else a.push({ lvl: 'warn', icon: 'mdi:lock-open-variant', text: this._t('a_unlocked'), key: lk?.entity_id });
+    }
+    const fc = this._forecast(); const ot = this._num('outside_temp');
+    if ((ot !== null && ot <= c.frost_temp) || (fc?.minT !== null && fc?.minT !== undefined && fc.minT <= 0)) {
+      const v = [ot !== null ? this._fmtNum(ot, 1) + ' °C' : null, fc?.minT !== null && fc?.minT !== undefined ? 'min ' + this._fmtNum(fc.minT, 1) + ' °C' : null].filter(Boolean).join(', ');
+      a.push({ lvl: 'info', icon: 'mdi:snowflake', text: this._t('a_frost', { v }), key: this._map.outside_temp });
+    }
+    const winOpen = Object.values(st.win).some((x) => x) || st.winAny;
+    if (winOpen && fc && (fc.prob >= c.rain_probability || fc.rain >= 0.3)) a.push({ lvl: 'warn', icon: 'mdi:weather-pouring', text: this._t('a_rain', { v: fc.prob ? fc.prob + ' %' : this._fmtNum(fc.rain, 1) + ' mm' }), key: c.weather_entity || undefined });
+    const bt = this._batTrend();
+    if (bt && bt.slope !== null && (bt.volt ? bt.slope <= -0.05 : bt.slope <= -Math.abs(c.battery_trend_warn))) a.push({ lvl: 'warn', icon: 'mdi:car-battery', text: this._t('a_bat_trend', { v: this._fmtNum(bt.slope, bt.volt ? 2 : 1) + (bt.volt ? ' V' : ' %') }), key: this._map[bt.key] });
     const fuel = this._num('fuel'); if (fuel !== null && fuel <= c.low_fuel) a.push({ lvl: 'warn', icon: 'mdi:gas-station', text: this._t('a_fuel', { v: this._fmt('fuel') }), key: this._map.fuel });
     const ad = this._num('adblue'); if (ad !== null && ad <= c.low_adblue_km) a.push({ lvl: 'info', icon: 'mdi:water', text: this._t('a_adblue', { v: this._fmt('adblue') }), key: this._map.adblue });
     const ok = this._so('oil_ok'); if (ok) { const o = this._open(ok); const bad = ok.entity_id.startsWith('binary_sensor.') ? ok.state === 'on' : /(low|niedrig|warn|nicht ok|not ok)/.test(pgNorm(ok.state)); if (bad && o !== null) a.push({ lvl: 'warn', icon: 'mdi:oil', text: this._t('a_oil'), key: ok.entity_id }); }
@@ -472,7 +663,7 @@ class SleipnirCarCard extends HTMLElement {
 
   /* ---- render */
   _signature() {
-    const parts = [this._tab, this._view, this._flash ? 1 : 0, this._lang];
+    const parts = [this._tab, this._view, this._flash ? 1 : 0, this._lang, this._dataTs || 0, this._hass.states['sun.sun']?.state, this._minute];
     for (const x of this._cand || []) { const so = this._hass.states[x.eid]; parts.push(so ? so.state : '') ; }
     for (const v of Object.values(this._map || {})) for (const e of [].concat(v)) { const so = this._hass.states[e]; parts.push(so ? so.state : ''); }
     return parts.join('|');
@@ -484,6 +675,7 @@ class SleipnirCarCard extends HTMLElement {
     const sig = this._signature();
     if (sig === this._sig) return; this._sig = sig;
     const st = this._model();
+    this._loadData();
     this._renderStage(st);
     this._renderBody(st);
   }
@@ -524,7 +716,7 @@ class SleipnirCarCard extends HTMLElement {
       this._car3d.set({
         dl: [b(st.door.fl || st.doorsAny), b(st.door.rl), b(st.win.fl || st.winAny), b(st.win.rl)],
         dr: [b(st.door.fr), b(st.door.rr), b(st.win.fr), b(st.win.rr)], hood: b(st.hood), trunk: b(st.trunk),
-        lights: this._flash ? 1 : (st.lights ? 0.45 : 0),
+        lights: this._flash ? 1 : (st.lights ? 0.45 : (this._night && st.moving ? 0.7 : 0)), moving: st.moving ? 1 : 0,
       });
     };
     if (this._car3d) { apply(); return; }
@@ -538,6 +730,10 @@ class SleipnirCarCard extends HTMLElement {
         this._car3d = new PgCar3D(cv, img, {
           auto_rotate: c.auto_rotate !== false, body: n(c.body_color), warn: n(c.warn_color),
           hl: [c.headlight_x / 100, c.headlight_y / 100, c.taillight_x / 100, c.taillight_y / 100],
+          wheel_f: c.wheel_front_x / 100, wheel_b: c.wheel_rear_x / 100, wheel_y: c.wheel_y / 100, wheel_r: c.wheel_radius / 100,
+          doors: [[c.door_front_start / 100, c.door_split / 100], [c.door_split / 100, c.door_rear_end / 100]],
+          door_top: c.door_top / 100, door_bottom: c.door_bottom / 100, belt: c.belt_line / 100,
+          door_angle: (c.door_angle * Math.PI) / 180, rotate_speed: (c.rotate_speed * Math.PI) / 180, zoom: c.zoom_3d || 1,
         });
         apply();
       } catch (e) { console.warn('Sleipnir Car Card: 3D not available', e); this._view = 'photo'; this._sig = null; this._render(); }
@@ -553,6 +749,11 @@ class SleipnirCarCard extends HTMLElement {
     stage.classList.toggle('moving', st.moving === true);
     stage.classList.toggle('lights', st.lights === true);
     stage.classList.toggle('flash', !!this._flash);
+    const el = parseFloat(this._hass.states['sun.sun']?.attributes?.elevation);
+    const phase = !c.day_night || isNaN(el) ? '' : el > 6 ? 'day' : el > -6 ? 'dusk' : 'night';
+    this._night = phase === 'night';
+    for (const ph of ['day', 'dusk', 'night']) stage.classList.toggle(ph, ph === phase);
+    stage.classList.toggle('nightdrive', this._night && st.moving === true);
     if (!c.image) root.querySelector('.schem-hero').innerHTML = this._schematic(st, false);
     this._ensure3d(st);
     const devName = this._cand?.[0]?.dev || '';
@@ -563,6 +764,8 @@ class SleipnirCarCard extends HTMLElement {
     const nOpen = st.openList.length;
     if (Object.values(st.door).some((x) => x !== null) || this._map.doors_all) chips.push(`<span class="chip ${nOpen ? 'warn blink' : 'ok'}" data-tab="doors"><ha-icon icon="mdi:car-door"></ha-icon>${nOpen ? this._t('n_open', { n: nOpen }) : this._t('all_closed')}</span>`);
     if (st.moving !== null) chips.push(`<span class="chip ${st.moving ? 'acc' : ''}" data-entity="${pgEsc(this._map.moving)}"><ha-icon icon="${st.moving ? 'mdi:car-speed-limiter' : 'mdi:parking'}"></ha-icon>${this._t(st.moving ? 'moving' : 'parked')}</span>`);
+    const fcx = this._forecast(); const otx = this._num('outside_temp');
+    if ((otx !== null && otx <= c.frost_temp) || (fcx?.minT != null && fcx.minT <= 0)) chips.push(`<span class="chip frost" data-entity="${pgEsc(this._map.outside_temp || '')}"><ha-icon icon="mdi:snowflake"></ha-icon>Frost</span>`);
     if (this._so('outside_temp')) chips.push(`<span class="chip" data-entity="${pgEsc(this._map.outside_temp)}"><ha-icon icon="mdi:thermometer"></ha-icon>${pgEsc(this._fmt('outside_temp'))}</span>`);
     const seen = this._so('last_seen') ? 'last_seen' : (this._so('last_update') ? 'last_update' : null);
     if (seen) chips.push(`<span class="chip dim" data-entity="${pgEsc(this._map[seen])}"><ha-icon icon="mdi:cloud-sync"></ha-icon>${pgEsc(this._fmt(seen))}</span>`);
@@ -581,7 +784,7 @@ class SleipnirCarCard extends HTMLElement {
       if (al.length) html += `<div class="alerts">${al.map((a) => `<div class="alert ${a.lvl}" ${a.key ? `data-entity="${pgEsc(a.key)}"` : ''}><span class="dot"></span><ha-icon icon="${a.icon}"></ha-icon><span>${pgEsc(a.text)}</span></div>`).join('')}</div>`;
     }
     if (c.show_actions) html += this._actions(st);
-    const tabs = (c.tabs || []).filter((t) => ['overview', 'doors', 'service', 'trips', 'details'].includes(t));
+    const tabs = (c.tabs || []).filter((t) => ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].includes(t));
     if (!tabs.includes(this._tab)) this._tab = tabs[0];
     if (tabs.length > 1) html += `<div class="tabs">${tabs.map((t) => `<div class="tab ${t === this._tab ? 'active' : ''}" data-tab="${t}">${this._t(t)}</div>`).join('')}</div>`;
     html += `<div class="body">${this['_tab_' + this._tab] ? this['_tab_' + this._tab](st) : ''}</div>`;
@@ -723,6 +926,7 @@ class SleipnirCarCard extends HTMLElement {
     return `<div class="svc-grid">
       ${this._svc(this._t('inspection'), 'mdi:wrench-clock', 'insp_km', 'insp_days', 'insp_next', c.inspection_interval_km, c.inspection_interval_days)}
       ${this._svc(this._t('oil_change'), 'mdi:oil', 'oil_km', 'oil_days', 'oil_next', c.oil_interval_km, c.oil_interval_days)}
+      ${this._batBox()}
       </div><div class="tiles mt">
       ${this._tile('oil_level', this._t('oil'), 'mdi:oil-level', this._num('oil_level') !== null ? this._barHtml(this._num('oil_level'), this._lvlColor(this._num('oil_level'), 20, 35)) : '')}
       ${oilOk ? `<div class="tile" data-entity="${pgEsc(oilOk.entity_id)}"><div class="l"><ha-icon icon="mdi:oil"></ha-icon>${this._t('oil')} ${this._t('status')}</div><div class="v">${pgEsc(this._fmt('oil_ok'))}</div></div>` : ''}
@@ -732,7 +936,8 @@ class SleipnirCarCard extends HTMLElement {
   }
   _tab_trips() {
     const y = this._num('km_year'); const perDay = y !== null ? y / Math.max(1, Math.ceil((Date.now() - new Date(new Date().getFullYear(), 0, 1)) / 86400000)) : null;
-    return `<div class="tiles big">
+    const rows = this._dailyKm();
+    return `${rows.length ? this._chart(rows) : (this._map.mileage ? this._noData() : '')}<div class="tiles big mt">
       ${this._tile('mileage', this._t('mileage'), 'mdi:counter')}
       ${this._tile('km_day', this._t('today'), 'mdi:calendar-today')}
       ${this._tile('km_month', this._t('month'), 'mdi:calendar-month')}
@@ -742,6 +947,93 @@ class SleipnirCarCard extends HTMLElement {
       ${this._tile('park_time', this._t('park_time'), 'mdi:parking')}
       ${this._tile('last_update', this._t('last_update'), 'mdi:update')}
       </div>`;
+  }
+  _chart(rows) {
+    if (!rows.length) return '';
+    const W = 600, Hh = 150, pad = 22, max = Math.max(10, ...rows.map((r) => r.km)), bw = (W - pad) / rows.length;
+    const avg = rows.reduce((s, r) => s + r.km, 0) / rows.length, tot = rows.reduce((s, r) => s + r.km, 0);
+    const y = (v) => Hh - 18 - (v / max) * (Hh - 30);
+    const fmtD = (d) => d.toLocaleDateString(this._lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit' });
+    const bars = rows.map((r, i) => {
+      const x = pad + i * bw + bw * 0.15, top = y(r.km), hgt = Math.max(0, Hh - 18 - top);
+      const lbl = (i % Math.ceil(rows.length / 6) === 0 || i === rows.length - 1) ? `<text x="${x + bw * 0.35}" y="${Hh - 4}" class="ax" text-anchor="middle">${fmtD(r.d)}</text>` : '';
+      return `<g><title>${fmtD(r.d)}: ${this._fmtNum(r.km)} km</title><rect x="${x}" y="${top}" width="${bw * 0.7}" height="${hgt}" rx="2" fill="url(#kb${this._uid})" ${r.km === 0 ? 'opacity=".25"' : ''}/></g>${lbl}`;
+    }).join('');
+    return `<div class="chartbox"><div class="ch"><b>${this._t('km_per_day')}</b><span>${this._t('avg')} ${this._fmtNum(avg, 1)} km · ${this._t('total')} ${this._fmtNum(tot)} km</span></div>
+      <svg viewBox="0 0 ${W} ${Hh}" class="chart" preserveAspectRatio="none"><defs><linearGradient id="kb${this._uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pg-acc)"/><stop offset="1" stop-color="var(--pg-acc)" stop-opacity=".35"/></linearGradient></defs>
+      <text x="0" y="${y(max) + 4}" class="ax">${this._fmtNum(max)}</text><line x1="${pad}" x2="${W}" y1="${y(max)}" y2="${y(max)}" class="gl"/>
+      ${bars}<line x1="${pad}" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" class="avg"/><text x="${W - 2}" y="${y(avg) - 4}" class="ax" text-anchor="end">Ø ${this._fmtNum(avg)}</text></svg></div>`;
+  }
+  _noData() { return `<div class="hintbox"><ha-icon icon="mdi:chart-timeline-variant"></ha-icon>${this._t(this._dataTs ? 'no_hist' : 'loading')}</div>`; }
+  _tab_consumption() {
+    const c = this._config, fs = this._fuelStats(), pr = this._prices(), cur = '€';
+    const money = (v) => new Intl.NumberFormat(this._lang === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: 'EUR' }).format(v);
+    let html = '<div class="tiles big">';
+    html += `<div class="tile"><div class="l"><ha-icon icon="mdi:gauge"></ha-icon>${this._t('cons_avg')}</div><div class="v">${fs?.l100 ? this._fmtNum(fs.l100, 1) + ' l/100 km' : '–'}</div><div class="sm">${fs ? this._t('period', { d: Math.round(fs.days) }) + ' · ' + this._fmtNum(fs.km ?? 0) + ' km · ' + this._fmtNum(fs.liters, 1) + ' l' : this._t('est')}</div></div>`;
+    if (pr) {
+      html += `<div class="tile"><div class="l"><ha-icon icon="mdi:cash"></ha-icon>${this._t('cost_30')}</div><div class="v">${fs ? money(fs.l30 * pr.price) : '–'}</div><div class="sm">${this._t('price_now')}</div></div>`;
+      html += `<div class="tile"><div class="l"><ha-icon icon="mdi:cash-multiple"></ha-icon>${this._t('cost_100')}</div><div class="v">${fs?.l100 ? money(fs.l100 * pr.price) : '–'}</div></div>`;
+      html += `<div class="tile" data-entity="${pgEsc(pr.so.entity_id)}"><div class="l"><ha-icon icon="mdi:gas-station"></ha-icon>${this._t('cheapest', { f: c.fuel_type === 'diesel' ? 'Diesel' : c.fuel_type })}</div><div class="v">${this._fmtNum(pr.price, 3)} ${cur}</div><div class="sm">${pgEsc(pr.where)}</div></div>`;
+    }
+    html += '</div>';
+    if (!fs) return html + this._noData();
+    html += `<div class="grp mt"><div class="gh">${this._t('refuels')}</div>`;
+    if (!fs.refuels.length) html += `<div class="row dim">${this._t('refuel_none')}</div>`;
+    for (const r of fs.refuels) {
+      const d = new Date(r.t).toLocaleString(this._lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      html += `<div class="row" data-entity="${pgEsc(this._map.fuel)}"><ha-icon icon="mdi:gas-station-outline"></ha-icon><span class="rl">${pgEsc(d)}${r.km !== null ? ' · ' + this._fmtNum(r.km) + ' km' : ''}</span>
+        <span class="rv">≈ ${this._fmtNum(r.liters, 1)} l${pr ? ' · ' + money(r.liters * pr.price) : ''} <small>${this._fmtNum(r.from)}→${this._fmtNum(r.to)} %</small></span></div>`;
+    }
+    return html + '</div>';
+  }
+  _tab_location() {
+    const c = this._config, pos = this._so('position');
+    if (!pos) return `<div class="hintbox"><ha-icon icon="mdi:map-marker-off"></ha-icon>${this._t('position')}: –</div>`;
+    const lat = parseFloat(pos.attributes.latitude), lon = parseFloat(pos.attributes.longitude);
+    const home = this._hass.states['zone.home']?.attributes;
+    const z = Math.min(19, Math.max(3, Number(c.map_zoom) || 15)), nT = 2 ** z;
+    const tx = (lo) => ((lo + 180) / 360) * nT, ty = (la) => ((1 - Math.log(Math.tan((la * Math.PI) / 180) + 1 / Math.cos((la * Math.PI) / 180)) / Math.PI) / 2) * nT;
+    let map = '';
+    if (!isNaN(lat) && !isNaN(lon)) {
+      const xt = tx(lon), yt = ty(lat), tiles = [];
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -2; dy <= 2; dy++) {
+        const X = Math.floor(xt) + dx, Y = Math.floor(yt) + dy; if (Y < 0 || Y >= nT) continue;
+        const url = String(c.map_tiles).replace('{z}', z).replace('{x}', ((X % nT) + nT) % nT).replace('{y}', Y).replace('{s}', 'abc'[(X + Y + 3) % 3]);
+        tiles.push(`<img src="${pgEsc(url)}" style="left:calc(50% + ${((X - xt) * 256).toFixed(1)}px);top:calc(50% + ${((Y - yt) * 256).toFixed(1)}px)" alt="" loading="lazy" draggable="false">`);
+      }
+      let homeMk = '';
+      if (home && home.latitude !== undefined) {
+        const hx = (tx(home.longitude) - xt) * 256, hy = (ty(home.latitude) - yt) * 256;
+        if (Math.abs(hx) < 900 && Math.abs(hy) < 400 && (Math.abs(hx) > 6 || Math.abs(hy) > 6)) homeMk = `<div class="mk home" style="left:calc(50% + ${hx.toFixed(1)}px);top:calc(50% + ${hy.toFixed(1)}px)"><ha-icon icon="mdi:home"></ha-icon></div>`;
+      }
+      map = `<div class="map ${c.map_dark ? 'dark' : ''}" style="height:${Number(c.map_height) || 200}px" data-entity="${pgEsc(pos.entity_id)}">${tiles.join('')}${homeMk}
+        <div class="mk car"><ha-icon icon="mdi:car"></ha-icon></div><div class="attr">© OpenStreetMap</div></div>`;
+    }
+    let dist = null;
+    if (home && !isNaN(lat)) {
+      const R = 6371, dLa = ((lat - home.latitude) * Math.PI) / 180, dLo = ((lon - home.longitude) * Math.PI) / 180;
+      const q = Math.sin(dLa / 2) ** 2 + Math.cos((lat * Math.PI) / 180) * Math.cos((home.latitude * Math.PI) / 180) * Math.sin(dLo / 2) ** 2;
+      dist = 2 * R * Math.asin(Math.sqrt(q));
+    }
+    const posTxt = pos.state === 'home' ? this._t('home') : pos.state === 'not_home' ? this._t('away') : this._fmt('position');
+    const sinceKey = this._so('park_time') ? this._fmt('park_time') : this._rel(pos.last_changed);
+    const addr = pos.attributes.address || pos.attributes.location_name || '';
+    return `${map}<div class="tiles mt">
+      <div class="tile" data-entity="${pgEsc(pos.entity_id)}"><div class="l"><ha-icon icon="mdi:map-marker"></ha-icon>${this._t('position')}</div><div class="v">${pgEsc(posTxt)}</div>${addr ? `<div class="sm">${pgEsc(addr)}</div>` : ''}</div>
+      ${dist !== null ? `<div class="tile"><div class="l"><ha-icon icon="mdi:home-export-outline"></ha-icon>${this._t('distance_home')}</div><div class="v">${dist < 1 ? this._fmtNum(dist * 1000) + ' m' : this._fmtNum(dist, 1) + ' km'}</div></div>` : ''}
+      <div class="tile" data-entity="${pgEsc(this._map.park_time || pos.entity_id)}"><div class="l"><ha-icon icon="mdi:parking"></ha-icon>${this._t('park_time')}</div><div class="v">${pgEsc(sinceKey)}</div></div>
+      </div>${!isNaN(lat) ? `<div class="links"><a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}" target="_blank" rel="noopener"><ha-icon icon="mdi:map"></ha-icon>OpenStreetMap</a><a href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener"><ha-icon icon="mdi:google-maps"></ha-icon>Google Maps</a></div>` : ''}`;
+  }
+  _batBox() {
+    const bt = this._batTrend(); if (!bt || bt.pts.length < 2) return '';
+    const W = 300, H = 60, xs = bt.pts.map((q) => q.x), ys = bt.pts.map((q) => q.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 0.5, y1 = Math.max(...ys) + 0.5;
+    const P = bt.pts.map((q) => [((q.x - x0) / Math.max(1, x1 - x0)) * W, H - ((q.y - y0) / Math.max(0.01, y1 - y0)) * (H - 6) - 3]);
+    const bad = bt.slope !== null && (bt.volt ? bt.slope <= -0.05 : bt.slope <= -Math.abs(this._config.battery_trend_warn));
+    const unit = bt.volt ? ' V' : ' %';
+    return `<div class="svc" data-entity="${pgEsc(this._map[bt.key])}"><div class="sh"><ha-icon icon="mdi:car-battery"></ha-icon><b>${this._t('bat_trend')}</b>
+      <span class="due nowrap ${bad ? 'badt' : ''}">${bt.slope !== null ? (bt.slope >= 0 ? '+' : '') + this._fmtNum(bt.slope, bt.volt ? 2 : 1) + unit + ' ' + this._t('per_week') : ''}</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="spark" preserveAspectRatio="none"><polyline points="${P.map((q) => q.join(',')).join(' ')}" fill="none" stroke="${bad ? 'var(--pg-warn)' : 'var(--pg-ok)'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;
   }
   _tab_details() {
     const groups = {};
@@ -797,6 +1089,14 @@ class SleipnirCarCard extends HTMLElement {
       radial-gradient(60% 70% at 50% 38%,rgba(255,255,255,.16),transparent 70%),
       radial-gradient(90% 40% at 50% 100%,color-mix(in srgb,var(--pg-acc) 22%,transparent),transparent 70%),
       linear-gradient(180deg,#2b3038 0%,#15181d 62%,#0d0f12 100%)}
+    .studio{transition:background 1.5s}
+    .stage.day .studio{background:radial-gradient(70% 60% at 50% 20%,rgba(255,255,255,.55),transparent 70%),linear-gradient(180deg,#7fa6cf 0%,#b9cde0 52%,#5c636c 63%,#2f343a 100%)}
+    .stage.dusk .studio{background:radial-gradient(60% 50% at 75% 55%,rgba(255,170,90,.55),transparent 70%),linear-gradient(180deg,#2c2752 0%,#8d5a7a 38%,#e39a62 58%,#3a3036 64%,#16151a 100%)}
+    .stage.night .studio{background:radial-gradient(1px 1px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 28% 9%,#fff,transparent),radial-gradient(1.5px 1.5px at 46% 22%,#fff,transparent),radial-gradient(1px 1px at 63% 12%,#fff,transparent),radial-gradient(1px 1px at 81% 25%,#fff,transparent),radial-gradient(1.5px 1.5px at 91% 8%,#fff,transparent),radial-gradient(1px 1px at 5% 35%,#fff,transparent),radial-gradient(1px 1px at 72% 38%,#fff,transparent),
+      radial-gradient(50% 60% at 50% 40%,rgba(90,120,200,.18),transparent 70%),linear-gradient(180deg,#05070f 0%,#111a33 58%,#0c0f16 64%,#06070a 100%)}
+    .stage.nightdrive .glow.head{opacity:.75}
+    .stage.day .ttl{text-shadow:0 1px 8px rgba(0,0,0,.75)}
+    .chip.frost ha-icon{color:#8fd3ff}
     .studio::after{content:"";position:absolute;left:0;right:0;top:64%;bottom:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 42px);transform:perspective(300px) rotateX(55deg);transform-origin:top}
     .photo{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:0 5% 7%;transition:opacity .4s}
     .tilt{position:relative;width:min(100%, calc((var(--pg-h) - 40px) * 3.05));transform-style:preserve-3d;transition:transform .35s ease-out;animation:pgfloat 6s ease-in-out infinite}
@@ -916,6 +1216,33 @@ class SleipnirCarCard extends HTMLElement {
     .lvl .lb i{display:block;height:100%;border-radius:4px;transition:width 1s ease}
     .lvl .lv{font-weight:600;min-width:64px;text-align:right;white-space:nowrap}
     @container (max-width:400px){.lvl{grid-template-columns:20px 84px 1fr auto}}
+    .tile .sm{font-size:.72em;color:var(--secondary-text-color);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .hintbox{display:flex;gap:8px;align-items:center;padding:12px;border-radius:10px;background:rgba(127,127,127,.08);color:var(--secondary-text-color);font-size:.86em;margin-top:10px}
+    .row.dim{color:var(--secondary-text-color);cursor:default}
+    .row .rv small{color:var(--secondary-text-color);font-weight:400;margin-left:4px}
+    .grp.mt,.mt{margin-top:12px}
+    .chartbox{background:rgba(127,127,127,.06);border-radius:12px;padding:10px 12px}
+    .ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.85em;margin-bottom:6px}
+    .ch span{color:var(--secondary-text-color);font-size:.9em}
+    .chart{width:100%;height:150px;display:block}
+    .chart .ax{font-size:11px;fill:var(--secondary-text-color)}
+    .chart .gl{stroke:rgba(127,127,127,.2);stroke-dasharray:3 4}
+    .chart .avg{stroke:var(--pg-amber);stroke-width:1.5;stroke-dasharray:6 4}
+    .chart rect{transition:opacity .2s}.chart g:hover rect{opacity:.75}
+    .spark{width:100%;height:60px;display:block;margin-top:6px}
+    .svc .due.nowrap{white-space:nowrap}
+    .due.badt{color:var(--pg-warn);font-weight:600}
+    .map{position:relative;overflow:hidden;border-radius:12px;background:#1b2027;cursor:pointer}
+    .map img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
+    .map.dark img{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+    .map .mk{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+    .map .mk.car{left:50%;top:50%;background:var(--pg-acc);animation:pgping 2s infinite}
+    .map .mk.home{background:#555d68;width:24px;height:24px}
+    .map .mk ha-icon{--mdc-icon-size:17px}
+    @keyframes pgping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pg-acc) 60%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
+    .map .attr{position:absolute;right:6px;bottom:4px;font-size:10px;color:rgba(255,255,255,.7);background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px}
+    .links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .links a{display:inline-flex;align-items:center;gap:4px;font-size:.82em;color:var(--pg-acc);text-decoration:none;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--pg-acc) 12%,transparent)}
     .svc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
     .svc{background:rgba(127,127,127,.08);border-radius:12px;padding:11px 12px;cursor:pointer}
     .svc .sh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
@@ -937,6 +1264,13 @@ const PG_LABELS = {
     inspection_interval_km: 'Inspektionsintervall (km)', inspection_interval_days: 'Inspektionsintervall (Tage)', oil_interval_km: 'Ölwechselintervall (km)', oil_interval_days: 'Ölwechselintervall (Tage)',
     low_fuel: 'Warnung Tank unter (%)', low_adblue_km: 'Warnung AdBlue unter (km)', adblue_max_km: 'AdBlue-Reichweite bei vollem Tank (km)', low_battery: 'Warnung Batterie unter (%)', warn_service_km: 'Service-Warnung ab (km)', warn_service_days: 'Service-Warnung ab (Tage)',
     confirm_actions: 'Aktionen bestätigen lassen', headlight_x: 'Scheinwerfer X (%)', headlight_y: 'Scheinwerfer Y (%)', taillight_x: 'Rücklicht X (%)', taillight_y: 'Rücklicht Y (%)',
+    tank_capacity_l: 'Tankinhalt (Liter)', refuel_threshold: 'Tankstopp ab Anstieg (%)', fuel_type: 'Kraftstoffart (Preis)', history_days: 'Auswertungszeitraum (Tage)',
+    fuel_price_entities: 'Kraftstoffpreis-Sensoren (z. B. Tankerkönig; leer = automatisch)', weather_entity: 'Wetter-Entität (leer = automatisch)', frost_temp: 'Frostwarnung ab Außentemperatur',
+    rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand',
+    map_zoom: 'Kartenzoom', map_height: 'Kartenhöhe', map_dark: 'Dunkle Karte', map_tiles: 'Kachel-URL ({z}/{x}/{y})',
+    zoom_3d: '3D-Zoom', rotate_speed: 'Drehgeschwindigkeit', door_angle: 'Türöffnungswinkel', wheel_front_x: 'Vorderrad X', wheel_rear_x: 'Hinterrad X', wheel_y: 'Radmitte Y', wheel_radius: 'Radradius (% Breite)',
+    door_front_start: 'Vordertür Beginn X', door_split: 'Türgrenze vorne/hinten X', door_rear_end: 'Hintertür Ende X', door_top: 'Tür oben Y', door_bottom: 'Tür unten Y', belt_line: 'Fensterlinie Y',
+    consumption_h: 'Verbrauch & Kosten', weather_h: 'Wetter, Frost & Warnungen', map_h: 'Standort-Karte', three_h: '3D-Modell (Räder, Türen – Werte in % des Bildes)',
     appearance: 'Darstellung', colors: 'Farben', service: 'Service & Warnungen', lights: 'Lichtpunkte im Bild', entities: 'Entitäten (optional überschreiben – sonst automatisch)',
   },
   en: {
@@ -946,6 +1280,13 @@ const PG_LABELS = {
     inspection_interval_km: 'Inspection interval (km)', inspection_interval_days: 'Inspection interval (days)', oil_interval_km: 'Oil change interval (km)', oil_interval_days: 'Oil change interval (days)',
     low_fuel: 'Warn fuel below (%)', low_adblue_km: 'Warn AdBlue below (km)', adblue_max_km: 'AdBlue range when full (km)', low_battery: 'Warn battery below (%)', warn_service_km: 'Service warning at (km)', warn_service_days: 'Service warning at (days)',
     confirm_actions: 'Confirm actions', headlight_x: 'Headlight X (%)', headlight_y: 'Headlight Y (%)', taillight_x: 'Tail light X (%)', taillight_y: 'Tail light Y (%)',
+    tank_capacity_l: 'Tank capacity (litres)', refuel_threshold: 'Refuel when rising by (%)', fuel_type: 'Fuel type (price)', history_days: 'Analysis period (days)',
+    fuel_price_entities: 'Fuel price sensors (e.g. Tankerkönig; empty = auto)', weather_entity: 'Weather entity (empty = auto)', frost_temp: 'Frost warning at outside temperature',
+    rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun',
+    map_zoom: 'Map zoom', map_height: 'Map height', map_dark: 'Dark map', map_tiles: 'Tile URL ({z}/{x}/{y})',
+    zoom_3d: '3D zoom', rotate_speed: 'Rotation speed', door_angle: 'Door opening angle', wheel_front_x: 'Front wheel X', wheel_rear_x: 'Rear wheel X', wheel_y: 'Wheel centre Y', wheel_radius: 'Wheel radius (% width)',
+    door_front_start: 'Front door start X', door_split: 'Door split X', door_rear_end: 'Rear door end X', door_top: 'Door top Y', door_bottom: 'Door bottom Y', belt_line: 'Window line Y',
+    consumption_h: 'Consumption & cost', weather_h: 'Weather, frost & alerts', map_h: 'Location map', three_h: '3D model (wheels, doors – values in % of image)',
     appearance: 'Appearance', colors: 'Colors', service: 'Service & alerts', lights: 'Light spots in image', entities: 'Entities (optional override – otherwise automatic)',
   },
 };
@@ -981,8 +1322,36 @@ class SleipnirCarCardEditor extends HTMLElement {
           { name: 'show_tilt', selector: { boolean: {} } }, { name: 'show_actions', selector: { boolean: {} } },
           { name: 'show_alerts', selector: { boolean: {} } }, { name: 'confirm_actions', selector: { boolean: {} } },
         ] },
-        { name: 'tabs', selector: { select: { multiple: true, mode: 'list', options: ['overview', 'doors', 'service', 'trips', 'details'].map((v) => ({ value: v, label: T[v] })) } } },
-        { name: 'default_tab', selector: { select: { mode: 'dropdown', options: ['overview', 'doors', 'service', 'trips', 'details'].map((v) => ({ value: v, label: T[v] })) } } },
+        { name: 'tabs', selector: { select: { multiple: true, mode: 'list', options: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].map((v) => ({ value: v, label: T[v] })) } } },
+        { name: 'default_tab', selector: { select: { mode: 'dropdown', options: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].map((v) => ({ value: v, label: T[v] })) } } },
+      ] },
+      { type: 'expandable', name: 'consumption', flatten: true, title: PG_LABELS[this._lang].consumption_h, schema: [
+        { type: 'grid', name: '', schema: [
+          { name: 'tank_capacity_l', selector: num(10, 150, 1, 'l') }, { name: 'refuel_threshold', selector: num(1, 50, 1, '%') },
+          { name: 'fuel_type', selector: { select: { mode: 'dropdown', options: ['diesel', 'e5', 'e10'].map((v) => ({ value: v, label: v === 'diesel' ? 'Diesel' : 'Super ' + v.toUpperCase() })) } } },
+          { name: 'history_days', selector: num(2, 365, 1, 'd') },
+        ] },
+        { name: 'fuel_price_entities', selector: { entity: { multiple: true, domain: 'sensor' } } },
+      ] },
+      { type: 'expandable', name: 'weather', flatten: true, title: PG_LABELS[this._lang].weather_h, schema: [
+        { name: 'weather_entity', selector: { entity: { domain: 'weather' } } },
+        { type: 'grid', name: '', schema: [
+          { name: 'frost_temp', selector: num(-10, 10, 0.5, '°C') }, { name: 'rain_probability', selector: num(0, 100, 5, '%') },
+          { name: 'night_unlocked_minutes', selector: num(1, 240, 1, 'min') }, { name: 'battery_trend_warn', selector: num(0.1, 20, 0.1, '%/Woche') },
+          { name: 'day_night', selector: { boolean: {} } },
+        ] },
+      ] },
+      { type: 'expandable', name: 'map', flatten: true, title: PG_LABELS[this._lang].map_h, schema: [
+        { type: 'grid', name: '', schema: [{ name: 'map_zoom', selector: num(3, 19, 1) }, { name: 'map_height', selector: num(100, 600, 10, 'px') }, { name: 'map_dark', selector: { boolean: {} } }] },
+        { name: 'map_tiles', selector: { text: {} } },
+      ] },
+      { type: 'expandable', name: 'three', flatten: true, title: PG_LABELS[this._lang].three_h, schema: [
+        { type: 'grid', name: '', schema: [
+          { name: 'zoom_3d', selector: num(0.5, 2, 0.05) }, { name: 'rotate_speed', selector: num(0, 120, 1, '°/s') }, { name: 'door_angle', selector: num(0, 90, 1, '°') },
+          { name: 'wheel_front_x', selector: num(0, 100, 0.1, '%') }, { name: 'wheel_rear_x', selector: num(0, 100, 0.1, '%') }, { name: 'wheel_y', selector: num(0, 100, 0.1, '%') }, { name: 'wheel_radius', selector: num(1, 20, 0.1, '%') },
+          { name: 'door_front_start', selector: num(0, 100, 0.1, '%') }, { name: 'door_split', selector: num(0, 100, 0.1, '%') }, { name: 'door_rear_end', selector: num(0, 100, 0.1, '%') },
+          { name: 'door_top', selector: num(0, 100, 0.1, '%') }, { name: 'door_bottom', selector: num(0, 100, 0.1, '%') }, { name: 'belt_line', selector: num(0, 100, 0.1, '%') },
+        ] },
       ] },
       { type: 'expandable', name: 'colors', flatten: true, title: PG_LABELS[this._lang].colors, schema: [
         { type: 'grid', name: '', schema: ['accent_color', 'warn_color', 'ok_color', 'body_color'].map((n) => ({ name: n, selector: { color_rgb: {} } })) },

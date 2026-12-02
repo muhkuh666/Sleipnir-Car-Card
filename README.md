@@ -9,6 +9,8 @@ Teil der Kartenfamilie [Helios Compass](https://github.com/muhkuh666) · Thor ·
 | Übersicht & Füllstände | Türen & Fenster |
 |---|---|
 | ![Füllstände](images/preview-levels.png) | ![Türen](images/preview-doors.png) |
+| **Verbrauch & Tankstopps** | **Kilometer pro Tag** |
+| ![Verbrauch](images/preview-consumption.png) | ![Fahrten](images/preview-trips.png) |
 
 ## Funktionen
 
@@ -18,9 +20,16 @@ Teil der Kartenfamilie [Helios Compass](https://github.com/muhkuh666) · Thor ·
 - **Lichthupe** lässt Scheinwerfer und Rücklichter im Bild blinken, Standlicht leuchtet dauerhaft
 - **Fährt** → Fahrtwind-Animation
 - **Füllstände**: Kraftstoff, AdBlue, Öl, 12-V-Batterie (% oder Volt), Kühlmittel, Wischwasser, Bremsflüssigkeit, Reifendruck
-- **Service**: Inspektion & Ölwechsel mit Restkilometern/-tagen als Balken und Fälligkeitsdatum
+- **3D-Details**: Räder mit echten Felgen aus deinem Foto drehen sich beim Fahren, offene Türen schwenken auf (Innenraum wird sichtbar), Scheinwerfer/Rücklichter leuchten bei Lichthupe, Standlicht und Nachtfahrt
+- **Tag/Nacht-Kulisse** nach Sonnenstand (`sun.sun`): Himmel am Tag, Abendrot, Sternenhimmel nachts
+- **Verbrauch & Kosten**: Ø l/100 km aus Tankfüllstand und Kilometerstand, Kosten der letzten 30 Tage und pro 100 km, **günstigste Tankstelle** über die Tankerkönig-Integration
+- **Tankstopps** werden automatisch erkannt (Datum, km-Stand, ≈ Liter, ≈ Kosten)
+- **Kilometer pro Tag** als Balkendiagramm mit Durchschnittslinie (aus dem HA-Verlauf)
+- **Standort-Karte** (OpenStreetMap) mit Auto und Zuhause, Entfernung nach Hause, geparkt seit, Links zu OSM/Google Maps
+- **Service**: Inspektion & Ölwechsel mit Restkilometern/-tagen als Balken und Fälligkeitsdatum, **12-V-Batterie-Trend** (Verlauf + Abbau pro Woche)
 - **Fahrten**: km heute / Monat / Jahr, Ø pro Tag
-- **Warnungen** (blinkend): offen, entriegelt, Tank/AdBlue/Batterie niedrig, Service bald fällig
+- **Warnungen** (blinkend): offen, entriegelt (nachts mit Dauer), **Frost** (Außentemperatur oder Vorhersage), **Regen angesagt bei offenem Fenster**, Batterie baut ab, Tank/AdBlue/Batterie niedrig, Service bald fällig
+- **Blueprint** für Push-Nachrichten aufs Handy (siehe unten)
 - **Alle Werte**: jede Entität deiner Fahrzeug-Geräte, ein Klick öffnet den HA-Dialog
 - **Automatische Erkennung** der Sensoren (deutsch & englisch, z. B. audiconnect) – einfach Gerät(e) auswählen
 - Alles im **grafischen Editor** einstellbar, inkl. Farben; Deutsch & Englisch
@@ -36,6 +45,18 @@ Teil der Kartenfamilie [Helios Compass](https://github.com/muhkuh666) · Thor ·
 Lege ein **freigestelltes PNG (transparenter Hintergrund)** deines Autos in der **Seitenansicht, Front nach links** nach `/config/www/sleipnir/auto.png`.
 Für die 3D-Ansicht wird genau dieses Bild verwendet. Die Position der Lichtpunkte (Scheinwerfer/Rücklicht) stellst du im Editor unter *Lichtpunkte im Bild* ein (in % von Breite/Höhe des Bildes).
 
+## Blueprint: Warnungen aufs Handy
+
+[![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmuhkuh666%2FSleipnir-Car-Card%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsleipnir_car_alerts.yaml)
+
+Push-Nachricht, wenn das Auto nachts länger entriegelt ist, wenn Regen angesagt ist und ein Fenster offen steht, und morgens bei Frost.
+
+## Hinweise
+
+- Verbrauch, Tankstopps, Diagramm und Batterietrend nutzen den **HA-Verlauf**. Standardmäßig hält der Recorder 10 Tage Rohdaten; für längere Zeiträume nutzt die Karte die Langzeitstatistik (Sensoren mit `state_class`).
+- Die Liter sind **geschätzt** aus Tank-% × Tankinhalt.
+- Die Standort-Karte lädt Kacheln von OpenStreetMap (anpassbar über `map_tiles`).
+
 ## Beispiel (YAML)
 
 ```yaml
@@ -47,7 +68,10 @@ name: Audi A4 Avant
 image: /local/sleipnir/auto.png
 view: photo          # photo | 3d
 stage_height: 230
-tabs: [overview, doors, service, trips, details]
+tabs: [overview, doors, consumption, trips, location, service, details]
+tank_capacity_l: 54
+fuel_type: diesel        # Tankerkönig-Preise werden automatisch gefunden
+weather_entity: weather.forecast_home
 inspection_interval_km: 30000
 inspection_interval_days: 730
 oil_interval_km: 30000
@@ -72,7 +96,21 @@ entities:
 | `stage_height` | `230` | Höhe der Bildbühne in px |
 | `show_actions` / `show_alerts` | `true` | Aktionsknöpfe / Warnungen |
 | `confirm_actions` | `true` | Lichthupe/Verriegeln vorher bestätigen |
-| `tabs` / `default_tab` | alle / `overview` | `overview`, `doors`, `service`, `trips`, `details` |
+| `tabs` / `default_tab` | alle / `overview` | `overview`, `doors`, `consumption`, `trips`, `location`, `service`, `details` |
+| `day_night` | `true` | Hintergrund nach Sonnenstand |
+| `tank_capacity_l` | `54` | Tankinhalt für die Liter-Berechnung |
+| `fuel_type` | `diesel` | `diesel`, `e5`, `e10` – für die automatische Preissuche |
+| `fuel_price_entities` | automatisch | Eigene Preissensoren (Liste) |
+| `history_days` | `30` | Zeitraum für Verbrauch, Tankstopps, Diagramm, Batterietrend |
+| `refuel_threshold` | `5` | Tankstopp ab Anstieg um x % |
+| `weather_entity` | erste `weather.*` | Für Frost- und Regenwarnung |
+| `frost_temp` / `rain_probability` | `3` / `50` | Warnschwellen |
+| `night_unlocked_minutes` | `10` | Nachts entriegelt – Warnung nach x Minuten |
+| `battery_trend_warn` | `2` | Batterie-Abbau-Warnung ab x % pro Woche (bei Volt: 0,05 V) |
+| `map_zoom`, `map_height`, `map_dark`, `map_tiles` | 15 / 200 / true / OSM | Standort-Karte |
+| `zoom_3d`, `rotate_speed` (°/s), `door_angle` (°) | 1 / 20 / 55 | 3D-Ansicht |
+| `wheel_front_x`, `wheel_rear_x`, `wheel_y`, `wheel_radius` | 17.5 / 79.4 / 76.3 / 7 | Radpositionen im Foto (%) |
+| `door_front_start`, `door_split`, `door_rear_end`, `door_top`, `door_bottom`, `belt_line` | 30 / 54.5 / 77.5 / 7 / 83 / 33 | Türbereiche im Foto (%) |
 | `accent_color`, `warn_color`, `ok_color`, `body_color` | | Farben (`[r,g,b]` oder CSS-Farbe) |
 | `inspection_interval_km/_days`, `oil_interval_km/_days` | 30000 / 730 | Intervalle für die Balken |
 | `low_fuel` (%), `low_adblue_km`, `adblue_max_km`, `low_battery` (%) | 15 / 1500 / 15000 / 30 | Warnschwellen |
