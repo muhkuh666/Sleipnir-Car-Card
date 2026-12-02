@@ -1,5 +1,5 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.1.0';
+const PG_VERSION = '1.1.1';
 
 /* ------------------------------------------------------------------ i18n */
 const PG_T = {
@@ -133,7 +133,7 @@ const PG_DEFAULTS = {
   stage_height: 230, show_actions: true, show_alerts: true, show_tilt: true,
   tabs: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'], default_tab: 'overview',
   day_night: true, tank_capacity_l: 54, fuel_type: 'diesel', fuel_price_entities: [], weather_entity: '', history_days: 30, refuel_threshold: 5,
-  map_zoom: 15, map_height: 200, map_tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', map_dark: true,
+  map_zoom: 15, map_height: 200, map_tiles: '', map_dark: true,
   frost_temp: 3, rain_probability: 50, night_unlocked_minutes: 10, battery_trend_warn: 2,
   wheel_front_x: 17.5, wheel_rear_x: 79.4, wheel_y: 76.3, wheel_radius: 7, door_front_start: 30, door_split: 54.5, door_rear_end: 77.5,
   door_top: 7, door_bottom: 83, belt_line: 33, door_angle: 55, rotate_speed: 20, zoom_3d: 1,
@@ -998,7 +998,8 @@ class SleipnirCarCard extends HTMLElement {
       const xt = tx(lon), yt = ty(lat), tiles = [];
       for (let dx = -3; dx <= 3; dx++) for (let dy = -2; dy <= 2; dy++) {
         const X = Math.floor(xt) + dx, Y = Math.floor(yt) + dy; if (Y < 0 || Y >= nT) continue;
-        const url = String(c.map_tiles).replace('{z}', z).replace('{x}', ((X % nT) + nT) % nT).replace('{y}', Y).replace('{s}', 'abc'[(X + Y + 3) % 3]);
+        const tpl = c.map_tiles && !/tile\.openstreetmap\.org/.test(c.map_tiles) ? c.map_tiles : `https://{s}.basemaps.cartocdn.com/${c.map_dark ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}${(window.devicePixelRatio || 1) > 1 ? '@2x' : ''}.png`;
+        const url = String(tpl).replace('{z}', z).replace('{x}', ((X % nT) + nT) % nT).replace('{y}', Y).replace('{s}', 'abcd'[(((X + Y) % 4) + 4) % 4]);
         tiles.push(`<img src="${pgEsc(url)}" style="left:calc(50% + ${((X - xt) * 256).toFixed(1)}px);top:calc(50% + ${((Y - yt) * 256).toFixed(1)}px)" alt="" loading="lazy" draggable="false">`);
       }
       let homeMk = '';
@@ -1007,7 +1008,7 @@ class SleipnirCarCard extends HTMLElement {
         if (Math.abs(hx) < 900 && Math.abs(hy) < 400 && (Math.abs(hx) > 6 || Math.abs(hy) > 6)) homeMk = `<div class="mk home" style="left:calc(50% + ${hx.toFixed(1)}px);top:calc(50% + ${hy.toFixed(1)}px)"><ha-icon icon="mdi:home"></ha-icon></div>`;
       }
       map = `<div class="map ${c.map_dark ? 'dark' : ''}" style="height:${Number(c.map_height) || 200}px" data-entity="${pgEsc(pos.entity_id)}">${tiles.join('')}${homeMk}
-        <div class="mk car"><ha-icon icon="mdi:car"></ha-icon></div><div class="attr">© OpenStreetMap</div></div>`;
+        <div class="mk car"><ha-icon icon="mdi:car"></ha-icon></div><div class="attr">© OpenStreetMap © CARTO</div></div>`;
     }
     let dist = null;
     if (home && !isNaN(lat)) {
@@ -1234,7 +1235,6 @@ class SleipnirCarCard extends HTMLElement {
     .due.badt{color:var(--pg-warn);font-weight:600}
     .map{position:relative;overflow:hidden;border-radius:12px;background:#1b2027;cursor:pointer}
     .map img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
-    .map.dark img{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
     .map .mk{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
     .map .mk.car{left:50%;top:50%;background:var(--pg-acc);animation:pgping 2s infinite}
     .map .mk.home{background:#555d68;width:24px;height:24px}
@@ -1267,7 +1267,7 @@ const PG_LABELS = {
     tank_capacity_l: 'Tankinhalt (Liter)', refuel_threshold: 'Tankstopp ab Anstieg (%)', fuel_type: 'Kraftstoffart (Preis)', history_days: 'Auswertungszeitraum (Tage)',
     fuel_price_entities: 'Kraftstoffpreis-Sensoren (z. B. Tankerkönig; leer = automatisch)', weather_entity: 'Wetter-Entität (leer = automatisch)', frost_temp: 'Frostwarnung ab Außentemperatur',
     rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand',
-    map_zoom: 'Kartenzoom', map_height: 'Kartenhöhe', map_dark: 'Dunkle Karte', map_tiles: 'Kachel-URL ({z}/{x}/{y})',
+    map_zoom: 'Kartenzoom', map_height: 'Kartenhöhe', map_dark: 'Dunkle Karte', map_tiles: 'Eigene Kachel-URL ({z}/{x}/{y}) – leer = CARTO',
     zoom_3d: '3D-Zoom', rotate_speed: 'Drehgeschwindigkeit', door_angle: 'Türöffnungswinkel', wheel_front_x: 'Vorderrad X', wheel_rear_x: 'Hinterrad X', wheel_y: 'Radmitte Y', wheel_radius: 'Radradius (% Breite)',
     door_front_start: 'Vordertür Beginn X', door_split: 'Türgrenze vorne/hinten X', door_rear_end: 'Hintertür Ende X', door_top: 'Tür oben Y', door_bottom: 'Tür unten Y', belt_line: 'Fensterlinie Y',
     consumption_h: 'Verbrauch & Kosten', weather_h: 'Wetter, Frost & Warnungen', map_h: 'Standort-Karte', three_h: '3D-Modell (Räder, Türen – Werte in % des Bildes)',
@@ -1283,7 +1283,7 @@ const PG_LABELS = {
     tank_capacity_l: 'Tank capacity (litres)', refuel_threshold: 'Refuel when rising by (%)', fuel_type: 'Fuel type (price)', history_days: 'Analysis period (days)',
     fuel_price_entities: 'Fuel price sensors (e.g. Tankerkönig; empty = auto)', weather_entity: 'Weather entity (empty = auto)', frost_temp: 'Frost warning at outside temperature',
     rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun',
-    map_zoom: 'Map zoom', map_height: 'Map height', map_dark: 'Dark map', map_tiles: 'Tile URL ({z}/{x}/{y})',
+    map_zoom: 'Map zoom', map_height: 'Map height', map_dark: 'Dark map', map_tiles: 'Custom tile URL ({z}/{x}/{y}) – empty = CARTO',
     zoom_3d: '3D zoom', rotate_speed: 'Rotation speed', door_angle: 'Door opening angle', wheel_front_x: 'Front wheel X', wheel_rear_x: 'Rear wheel X', wheel_y: 'Wheel centre Y', wheel_radius: 'Wheel radius (% width)',
     door_front_start: 'Front door start X', door_split: 'Door split X', door_rear_end: 'Rear door end X', door_top: 'Door top Y', door_bottom: 'Door bottom Y', belt_line: 'Window line Y',
     consumption_h: 'Consumption & cost', weather_h: 'Weather, frost & alerts', map_h: 'Location map', three_h: '3D model (wheels, doors – values in % of image)',

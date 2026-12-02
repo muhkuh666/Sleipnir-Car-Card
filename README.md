@@ -55,7 +55,7 @@ Push-Nachricht, wenn das Auto nachts länger entriegelt ist, wenn Regen angesagt
 
 - Verbrauch, Tankstopps, Diagramm und Batterietrend nutzen den **HA-Verlauf**. Standardmäßig hält der Recorder 10 Tage Rohdaten; für längere Zeiträume nutzt die Karte die Langzeitstatistik (Sensoren mit `state_class`).
 - Die Liter sind **geschätzt** aus Tank-% × Tankinhalt.
-- Die Standort-Karte lädt Kacheln von OpenStreetMap (anpassbar über `map_tiles`).
+- Die Standort-Karte lädt Kacheln von CARTO (Kartendaten © OpenStreetMap), wie die eingebaute HA-Karte; eigene Quelle über `map_tiles`. Die direkten OSM-Server blockieren Dashboards.
 
 ## Beispiel (YAML)
 
@@ -107,7 +107,7 @@ entities:
 | `frost_temp` / `rain_probability` | `3` / `50` | Warnschwellen |
 | `night_unlocked_minutes` | `10` | Nachts entriegelt – Warnung nach x Minuten |
 | `battery_trend_warn` | `2` | Batterie-Abbau-Warnung ab x % pro Woche (bei Volt: 0,05 V) |
-| `map_zoom`, `map_height`, `map_dark`, `map_tiles` | 15 / 200 / true / OSM | Standort-Karte |
+| `map_zoom`, `map_height`, `map_dark`, `map_tiles` | 15 / 200 / true / CARTO | Standort-Karte (Kacheln von CARTO, wie die HA-Karte) |
 | `zoom_3d`, `rotate_speed` (°/s), `door_angle` (°) | 1 / 20 / 55 | 3D-Ansicht |
 | `wheel_front_x`, `wheel_rear_x`, `wheel_y`, `wheel_radius` | 17.5 / 79.4 / 76.3 / 7 | Radpositionen im Foto (%) |
 | `door_front_start`, `door_split`, `door_rear_end`, `door_top`, `door_bottom`, `belt_line` | 30 / 54.5 / 77.5 / 7 / 83 / 33 | Türbereiche im Foto (%) |
