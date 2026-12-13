@@ -1,5 +1,5 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.4.0';
+const PG_VERSION = '1.5.0';
 
 /* Farbschemata der Kartenfamilie: auto = HA-Theme, sonst fest nur für diese Karte */
 const PG_FAMILY = {
@@ -178,9 +178,12 @@ const PG_DEFAULTS = {
   accent_color: [0, 176, 255], warn_color: [255, 82, 82], ok_color: [76, 200, 120], body_color: [22, 24, 28],
   inspection_interval_km: 30000, inspection_interval_days: 730, oil_interval_km: 30000, oil_interval_days: 730,
   low_fuel: 15, low_adblue_km: 1500, adblue_max_km: 15000, low_battery: 30, warn_service_km: 1500, warn_service_days: 30,
-  confirm_actions: true, fallback: true, headlight_x: 5, headlight_y: 51.6, taillight_x: 95, taillight_y: 40.7,
+  confirm_actions: true, fallback: true, default_car: true, headlight_x: 5, headlight_y: 51.6, taillight_x: 95, taillight_y: 40.7,
   entities: {},
 };
+
+/* ------------------------------------------- built-in car (own drawing) */
+const PG_CAR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="394" viewBox="0 0 1200 394"><defs><linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a505a"/><stop offset=".35" stop-color="#23272d"/><stop offset=".7" stop-color="#15171b"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb4c8" stop-opacity=".55"/><stop offset="1" stop-color="#2a3644" stop-opacity=".75"/></linearGradient><radialGradient id="rim" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#e6e9ec"/><stop offset=".7" stop-color="#9aa1a8"/><stop offset="1" stop-color="#5d636a"/></radialGradient><radialGradient id="sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="600" cy="382" rx="590" ry="14" fill="url(#sh)"/><path d="M32 330 C20 300 18 268 30 238 C36 222 46 212 70 204 L250 176 C300 168 340 160 385 146 L520 78 C540 70 560 66 600 66 L1020 64 C1060 64 1080 72 1100 90 L1150 140 C1168 160 1176 190 1178 230 L1180 300 C1180 322 1172 332 1160 336 L1052 336 A100 100 0 0 0 854 336 L312 340 A100 100 0 0 0 110 336 Z" fill="url(#bd)" stroke="#000" stroke-width="2"/><path d="M60 222 C200 196 330 178 400 170 L1150 160" fill="none" stroke="#7d8590" stroke-opacity=".55" stroke-width="3"/><path d="M300 318 L880 318" stroke="#000" stroke-opacity=".45" stroke-width="6"/><path d="M405 150 L528 86 C545 79 562 76 600 76 L1022 74 C1052 74 1070 82 1086 98 L1122 140 C1126 146 1122 150 1114 150 Z" fill="url(#gl)" stroke="#0a0b0d" stroke-width="4"/><rect x="644" y="74" width="20" height="80" fill="#0c0d10"/><rect x="920" y="74" width="22" height="80" fill="#0c0d10"/><path d="M360 152 L360 334 M654 152 L654 334 M930 152 L930 330" stroke="#000" stroke-width="2.5" stroke-opacity=".8"/><rect x="585" y="186" width="44" height="8" rx="4" fill="#5c636c"/><rect x="862" y="186" width="44" height="8" rx="4" fill="#5c636c"/><path d="M410 150 C420 136 440 132 458 136 L462 160 L414 162 Z" fill="#15171b" stroke="#000" stroke-width="2"/><path d="M30 196 C55 190 100 186 122 190 L118 214 C90 218 52 220 34 218 Z" fill="#e8eef5" stroke="#596270" stroke-width="2"/><path d="M40 200 L112 194" stroke="#9fd2ff" stroke-width="3"/><path d="M1112 144 L1170 152 C1176 162 1178 172 1176 180 L1116 170 Z" fill="#c4111a" stroke="#5a0a0d" stroke-width="2"/><path d="M40 300 L96 296" stroke="#2f343b" stroke-width="10" stroke-linecap="round"/><g transform="translate(210 300.6)"><circle r="84" fill="#0e0f11"/><circle r="80" fill="none" stroke="#24272b" stroke-width="3"/><circle r="56" fill="url(#rim)"/><g stroke="#3e444b" stroke-width="9" stroke-linecap="round"><path d="M0 -12 L0 -50"/><path d="M11.4 -3.7 L47.6 -15.5"/><path d="M7 9.7 L29.4 40.5"/><path d="M-7 9.7 L-29.4 40.5"/><path d="M-11.4 -3.7 L-47.6 -15.5"/></g><circle r="13" fill="#2b2f34"/></g><g transform="translate(952.8 300.6)"><circle r="84" fill="#0e0f11"/><circle r="80" fill="none" stroke="#24272b" stroke-width="3"/><circle r="56" fill="url(#rim)"/><g stroke="#3e444b" stroke-width="9" stroke-linecap="round"><path d="M0 -12 L0 -50"/><path d="M11.4 -3.7 L47.6 -15.5"/><path d="M7 9.7 L29.4 40.5"/><path d="M-7 9.7 L-29.4 40.5"/><path d="M-11.4 -3.7 L-47.6 -15.5"/></g><circle r="13" fill="#2b2f34"/></g></svg>`);
 
 /* -------------------------------------------------------------- 3D renderer */
 class PgCar3D {
@@ -426,6 +429,7 @@ class SleipnirCarCard extends HTMLElement {
     if (!config) throw new Error('Invalid configuration');
     const old = this._config;
     this._config = { ...PG_DEFAULTS, ...config, entities: { ...(config.entities || {}) } };
+    this._src = this._config.image || (this._config.default_car !== false ? PG_CAR : '');
     this._map = null; this._sig = null;
     if (!old || old.default_tab !== this._config.default_tab) this._tab = this._config.default_tab;
     if (!this._view || (old && old.view !== this._config.view)) this._view = this._config.view;
@@ -743,9 +747,9 @@ class SleipnirCarCard extends HTMLElement {
     this._kill3d();
     root.innerHTML = `<style>${this._css()}</style>
       <ha-card>
-        <div class="stage ${c.image ? 'has-img' : 'no-img'}" style="--pg-h:${Number(c.stage_height) || 230}px">
+        <div class="stage ${this._src ? 'has-img' : 'no-img'}" style="--pg-h:${Number(c.stage_height) || 230}px">
           <div class="studio"></div>
-          ${c.image ? `<div class="photo"><div class="tilt"><img class="car" src="${pgEsc(c.image)}" alt="" draggable="false"><img class="refl" src="${pgEsc(c.image)}" alt="" draggable="false">
+          ${this._src ? `<div class="photo"><div class="tilt"><img class="car" src="${pgEsc(this._src)}" alt="" draggable="false"><img class="refl" src="${pgEsc(this._src)}" alt="" draggable="false">
             <i class="glow head" style="left:${c.headlight_x}%;top:${c.headlight_y}%"></i><i class="glow tail" style="left:${c.taillight_x}%;top:${c.taillight_y}%"></i></div>
             <div class="speed"><i></i><i></i><i></i><i></i></div></div>
             <canvas class="gl"></canvas><div class="hint">${pgEsc(this._t('drag'))}</div>` : `<div class="schem-hero"></div>`}
@@ -755,7 +759,9 @@ class SleipnirCarCard extends HTMLElement {
       </ha-card>`;
     this._built = true; this._sig = null;
     const stage = root.querySelector('.stage');
-    if (c.image && c.show_tilt) {
+    const carImg = root.querySelector('img.car');
+    if (carImg && this._src !== PG_CAR) carImg.addEventListener('error', () => { if (this._config.default_car === false) return; console.warn('Sleipnir Car Card: Bild nicht gefunden –', this._src, '→ eingebautes Auto'); this._src = PG_CAR; this._built = false; this._sig = null; this._render(); }, { once: true });
+    if (this._src && c.show_tilt) {
       const tilt = root.querySelector('.tilt');
       stage.addEventListener('pointermove', (e) => {
         if (this._view !== 'photo') return; const r = stage.getBoundingClientRect();
@@ -768,7 +774,7 @@ class SleipnirCarCard extends HTMLElement {
   }
   _ensure3d(st) {
     const c = this._config, root = this.shadowRoot;
-    if (this._view !== '3d' || !c.image) { this._kill3d(); return; }
+    if (this._view !== '3d' || !this._src) { this._kill3d(); return; }
     const apply = () => {
       if (!this._car3d) return;
       const b = (x) => (x ? 1 : 0);
@@ -782,6 +788,12 @@ class SleipnirCarCard extends HTMLElement {
     if (this._loading3d) return; this._loading3d = true;
     const img = new Image(); img.decoding = 'async';
     img.onload = () => {
+      if (/^data:image\/svg/.test(img.src) && !img._raster) {
+        // rasterise SVG first – WebGL textures from SVG images are unreliable
+        const cv = document.createElement('canvas'); cv.width = img.naturalWidth || 1200; cv.height = img.naturalHeight || 394;
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        img._raster = true; img.src = cv.toDataURL('image/png'); return;
+      }
       this._loading3d = false; if (this._view !== '3d') return;
       try {
         const cv = root.querySelector('canvas.gl'); if (!cv) return;
@@ -798,7 +810,7 @@ class SleipnirCarCard extends HTMLElement {
       } catch (e) { console.warn('Sleipnir Car Card: 3D not available', e); this._view = 'photo'; this._sig = null; this._render(); }
     };
     img.onerror = () => { this._loading3d = false; };
-    img.src = c.image;
+    img.src = this._src;
   }
   _kill3d() { if (this._car3d) { this._car3d.destroy(); this._car3d = null; } }
 
@@ -813,7 +825,7 @@ class SleipnirCarCard extends HTMLElement {
     this._night = phase === 'night';
     for (const ph of ['day', 'dusk', 'night']) stage.classList.toggle(ph, ph === phase);
     stage.classList.toggle('nightdrive', this._night && st.moving === true);
-    if (!c.image) root.querySelector('.schem-hero').innerHTML = this._schematic(st, false);
+    if (!this._src) root.querySelector('.schem-hero').innerHTML = this._schematic(st, false);
     this._ensure3d(st);
     const devName = this._cand?.[0]?.dev || '';
     const title = c.name || devName || 'Sleipnir';
@@ -825,10 +837,10 @@ class SleipnirCarCard extends HTMLElement {
     if (st.moving !== null) chips.push(`<span class="chip ${st.moving ? 'acc' : ''}" data-entity="${pgEsc(this._map.moving)}"><ha-icon icon="${st.moving ? 'mdi:car-speed-limiter' : 'mdi:parking'}"></ha-icon>${this._t(st.moving ? 'moving' : 'parked')}</span>`);
     const fcx = this._forecast(); const otx = this._num('outside_temp');
     if ((otx !== null && otx <= c.frost_temp) || (fcx?.minT != null && fcx.minT <= 0)) chips.push(`<span class="chip frost" data-entity="${pgEsc(this._map.outside_temp || '')}"><ha-icon icon="mdi:snowflake"></ha-icon>Frost</span>`);
-    if (this._so('outside_temp')) chips.push(`<span class="chip" data-entity="${pgEsc(this._map.outside_temp)}"><ha-icon icon="mdi:thermometer"></ha-icon>${pgEsc(this._fmt('outside_temp'))}</span>`);
+    if (this._so('outside_temp') && this._fmt('outside_temp') !== '–') chips.push(`<span class="chip" data-entity="${pgEsc(this._map.outside_temp)}"><ha-icon icon="mdi:thermometer"></ha-icon>${pgEsc(this._fmt('outside_temp'))}</span>`);
     const seen = this._so('last_seen') ? 'last_seen' : (this._so('last_update') ? 'last_update' : null);
     if (seen) chips.push(`<span class="chip dim" data-entity="${pgEsc(this._map[seen])}"><ha-icon icon="mdi:cloud-sync"></ha-icon>${pgEsc(this._fmt(seen))}</span>`);
-    const toggle = c.image && c.show_view_toggle ? `<button class="vt" data-action="view"><ha-icon icon="${this._view === '3d' ? 'mdi:image' : 'mdi:rotate-3d-variant'}"></ha-icon>${this._t(this._view === '3d' ? 'viewphoto' : 'view3d')}</button>` : '';
+    const toggle = this._src && c.show_view_toggle ? `<button class="vt" data-action="view"><ha-icon icon="${this._view === '3d' ? 'mdi:image' : 'mdi:rotate-3d-variant'}"></ha-icon>${this._t(this._view === '3d' ? 'viewphoto' : 'view3d')}</button>` : '';
     root.querySelector('.ov').innerHTML = `
       <div class="ttl"><div class="name">${pgEsc(title)}</div>${sub ? `<div class="sub">${pgEsc(sub)}</div>` : ''}</div>${toggle}
       <div class="chips">${chips.join('')}</div>`;
@@ -1328,7 +1340,7 @@ const PG_LABELS = {
     tabs: 'Reiter', default_tab: 'Start-Reiter', accent_color: 'Akzentfarbe', warn_color: 'Warnfarbe', ok_color: 'OK-Farbe', body_color: 'Karosseriefarbe (3D-Dach / Skizze)',
     inspection_interval_km: 'Inspektionsintervall (km)', inspection_interval_days: 'Inspektionsintervall (Tage)', oil_interval_km: 'Ölwechselintervall (km)', oil_interval_days: 'Ölwechselintervall (Tage)',
     low_fuel: 'Warnung Tank unter (%)', low_adblue_km: 'Warnung AdBlue unter (km)', adblue_max_km: 'AdBlue-Reichweite bei vollem Tank (km)', low_battery: 'Warnung Batterie unter (%)', warn_service_km: 'Service-Warnung ab (km)', warn_service_days: 'Service-Warnung ab (Tage)',
-    confirm_actions: 'Aktionen bestätigen lassen', fallback: 'Ersatz-Sensor nutzen, wenn einer nicht verfügbar ist (z. B. VW → Audi)', headlight_x: 'Scheinwerfer X (%)', headlight_y: 'Scheinwerfer Y (%)', taillight_x: 'Rücklicht X (%)', taillight_y: 'Rücklicht Y (%)',
+    confirm_actions: 'Aktionen bestätigen lassen', fallback: 'Ersatz-Sensor nutzen, wenn einer nicht verfügbar ist (z. B. VW → Audi)', default_car: 'Eingebautes Auto zeigen, wenn kein Bild da ist', headlight_x: 'Scheinwerfer X (%)', headlight_y: 'Scheinwerfer Y (%)', taillight_x: 'Rücklicht X (%)', taillight_y: 'Rücklicht Y (%)',
     tank_capacity_l: 'Tankinhalt (Liter)', refuel_threshold: 'Tankstopp ab Anstieg (%)', fuel_type: 'Kraftstoffart (Preis)', history_days: 'Auswertungszeitraum (Tage)',
     fuel_price_entities: 'Kraftstoffpreis-Sensoren (z. B. Tankerkönig; leer = automatisch)', weather_entity: 'Wetter-Entität (leer = automatisch)', frost_temp: 'Frostwarnung ab Außentemperatur',
     rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand', theme: 'Farbschema der Karte',
@@ -1344,7 +1356,7 @@ const PG_LABELS = {
     tabs: 'Tabs', default_tab: 'Default tab', accent_color: 'Accent color', warn_color: 'Warning color', ok_color: 'OK color', body_color: 'Body color (3D roof / sketch)',
     inspection_interval_km: 'Inspection interval (km)', inspection_interval_days: 'Inspection interval (days)', oil_interval_km: 'Oil change interval (km)', oil_interval_days: 'Oil change interval (days)',
     low_fuel: 'Warn fuel below (%)', low_adblue_km: 'Warn AdBlue below (km)', adblue_max_km: 'AdBlue range when full (km)', low_battery: 'Warn battery below (%)', warn_service_km: 'Service warning at (km)', warn_service_days: 'Service warning at (days)',
-    confirm_actions: 'Confirm actions', fallback: 'Use a fallback sensor when one is unavailable', headlight_x: 'Headlight X (%)', headlight_y: 'Headlight Y (%)', taillight_x: 'Tail light X (%)', taillight_y: 'Tail light Y (%)',
+    confirm_actions: 'Confirm actions', fallback: 'Use a fallback sensor when one is unavailable', default_car: 'Show built-in car when no image is available', headlight_x: 'Headlight X (%)', headlight_y: 'Headlight Y (%)', taillight_x: 'Tail light X (%)', taillight_y: 'Tail light Y (%)',
     tank_capacity_l: 'Tank capacity (litres)', refuel_threshold: 'Refuel when rising by (%)', fuel_type: 'Fuel type (price)', history_days: 'Analysis period (days)',
     fuel_price_entities: 'Fuel price sensors (e.g. Tankerkönig; empty = auto)', weather_entity: 'Weather entity (empty = auto)', frost_temp: 'Frost warning at outside temperature',
     rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun', theme: 'Card color scheme',
@@ -1386,7 +1398,7 @@ class SleipnirCarCardEditor extends HTMLElement {
           { name: 'show_view_toggle', selector: { boolean: {} } }, { name: 'auto_rotate', selector: { boolean: {} } },
           { name: 'show_tilt', selector: { boolean: {} } }, { name: 'show_actions', selector: { boolean: {} } },
           { name: 'show_alerts', selector: { boolean: {} } }, { name: 'confirm_actions', selector: { boolean: {} } },
-          { name: 'fallback', selector: { boolean: {} } },
+          { name: 'fallback', selector: { boolean: {} } }, { name: 'default_car', selector: { boolean: {} } },
         ] },
         { name: 'tabs', selector: { select: { multiple: true, mode: 'list', options: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].map((v) => ({ value: v, label: T[v] })) } } },
         { name: 'default_tab', selector: { select: { mode: 'dropdown', options: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].map((v) => ({ value: v, label: T[v] })) } } },

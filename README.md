@@ -43,6 +43,8 @@ Teil der Kartenfamilie [Helios Compass](https://github.com/muhkuh666) · Thor ·
 
 ## Autofoto
 
+Ohne eigenes Bild zeigt die Karte ein eingebautes Kombi-Modell. **Wichtig:** Eigene Bilder nicht in `/config/www/community/…` ablegen – diesen Ordner überschreibt HACS bei Updates.
+
 Lege ein **freigestelltes PNG (transparenter Hintergrund)** deines Autos in der **Seitenansicht, Front nach links** nach `/config/www/sleipnir/auto.png`.
 Für die 3D-Ansicht wird genau dieses Bild verwendet. Die Position der Lichtpunkte (Scheinwerfer/Rücklicht) stellst du im Editor unter *Lichtpunkte im Bild* ein (in % von Breite/Höhe des Bildes).
 
@@ -97,6 +99,7 @@ entities:
 | `stage_height` | `230` | Höhe der Bildbühne in px |
 | `show_actions` / `show_alerts` | `true` | Aktionsknöpfe / Warnungen |
 | `confirm_actions` | `true` | Lichthupe/Verriegeln vorher bestätigen |
+| `default_car` | `true` | Eingebautes Auto zeigen, wenn kein Bild eingetragen ist oder es nicht lädt |
 | `fallback` | `true` | Nicht verfügbare Sensoren automatisch durch passende Sensoren anderer Geräte ersetzen |
 | `tabs` / `default_tab` | alle / `overview` | `overview`, `doors`, `consumption`, `trips`, `location`, `service`, `details` |
 | `day_night` | `true` | Hintergrund nach Sonnenstand |

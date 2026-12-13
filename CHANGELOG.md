@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.5.0
+- **Eingebautes Auto:** Ist kein Bild eingetragen oder lässt sich das Bild nicht laden (falscher Pfad, nach HACS-Update gelöscht), zeigt die Karte automatisch ein eingebautes, selbst gezeichnetes Kombi-Modell – im Foto- und im 3D-Modus. Abschaltbar mit `default_car: false`.
+- Hinweis in der Browser-Konsole, welcher Bildpfad nicht gefunden wurde.
+- Der Außentemperatur-Chip wird ausgeblendet, wenn der Sensor keinen Wert liefert.
+
 ## v1.4.0
 - **Ersatz-Sensoren (Fallback):** Liefert ein Sensor gerade keinen Wert (nicht verfügbar / unbekannt), nimmt die Karte automatisch den passenden Sensor eines anderen ausgewählten Geräts – z. B. VW-Integration ausgefallen → Werte aus audiconnect. Sobald der eigentliche Sensor wieder Werte liefert, wird zurückgeschaltet.
 - Gilt auch für fest eingetragene Entitäten unter `entities:` – sie haben Vorrang, solange sie verfügbar sind.
