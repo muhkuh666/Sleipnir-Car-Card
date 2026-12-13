@@ -98,7 +98,7 @@ entities:
 | `confirm_actions` | `true` | Lichthupe/Verriegeln vorher bestätigen |
 | `tabs` / `default_tab` | alle / `overview` | `overview`, `doors`, `consumption`, `trips`, `location`, `service`, `details` |
 | `day_night` | `true` | Hintergrund nach Sonnenstand |
-| `theme` | `auto` | Farbschema: `auto` (folgt dem HA-Theme), `dark` (dunkel) oder `light` (hell) – gilt nur für diese Karte |
+| `theme` | `auto` | Farbschema: `auto` (HA-Theme), `light` (hell), `dark` (dunkel), `gold`, `aurora` (Nordlicht), `ember` (Glut), `inferno`, `muspel` (Muspelheim), `frost` (hell), `glacier` (Frost blau), `midnight` – gilt nur für diese Karte |
 | `tank_capacity_l` | `54` | Tankinhalt für die Liter-Berechnung |
 | `fuel_type` | `diesel` | `diesel`, `e5`, `e10` – für die automatische Preissuche |
 | `fuel_price_entities` | automatisch | Eigene Preissensoren (Liste) |
