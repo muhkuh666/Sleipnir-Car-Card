@@ -1,5 +1,17 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.1.3';
+const PG_VERSION = '1.2.0';
+
+/* Farbschema: auto = HA-Theme, dark/light = fest nur für diese Karte */
+function pgThemeCss(t) {
+  if (t === "dark")
+    return `:host{--primary-text-color:#e6e8eb;--secondary-text-color:#9aa3ad;--card-background-color:#1c2026;--ha-card-background:#1c2026;--divider-color:rgba(255,255,255,.12);--secondary-background-color:#262b33;color-scheme:dark}
+      ha-card{background:#1c2026 !important;color:#e6e8eb}`;
+  if (t === "light")
+    return `:host{--primary-text-color:#1d2229;--secondary-text-color:#6b7480;--card-background-color:#ffffff;--ha-card-background:#ffffff;--divider-color:rgba(0,0,0,.1);--secondary-background-color:#eef0f3;color-scheme:light}
+      ha-card{background:#ffffff !important;color:#1d2229}`;
+  return "";
+}
+
 
 /* ------------------------------------------------------------------ i18n */
 const PG_T = {
@@ -132,7 +144,7 @@ const PG_DEFAULTS = {
   devices: [], name: '', subtitle: '', image: '', view: 'photo', show_view_toggle: true, auto_rotate: true,
   stage_height: 230, show_actions: true, show_alerts: true, show_tilt: true,
   tabs: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'], default_tab: 'overview',
-  day_night: true, tank_capacity_l: 54, fuel_type: 'diesel', fuel_price_entities: [], weather_entity: '', history_days: 30, refuel_threshold: 5,
+  theme: 'auto', day_night: true, tank_capacity_l: 54, fuel_type: 'diesel', fuel_price_entities: [], weather_entity: '', history_days: 30, refuel_threshold: 5,
   map_zoom: 15, map_height: 200, map_tiles: '', map_dark: true, map_api_key: '', map_style: '',
   frost_temp: 3, rain_probability: 50, night_unlocked_minutes: 10, battery_trend_warn: 2,
   wheel_front_x: 17.5, wheel_rear_x: 79.4, wheel_y: 76.3, wheel_radius: 7, door_front_start: 30, door_split: 54.5, door_rear_end: 77.5,
@@ -1084,6 +1096,7 @@ class SleipnirCarCard extends HTMLElement {
   _css() {
     const c = this._config;
     return `
+    ${pgThemeCss(c.theme)}
     :host{--pg-acc:${pgColor(c.accent_color, '#00b0ff')};--pg-warn:${pgColor(c.warn_color, '#ff5252')};--pg-ok:${pgColor(c.ok_color, '#4cc878')};--pg-amber:#ffb300;
       --pg-body:${pgColor(c.body_color, '#16181c')};--pg-body2:color-mix(in srgb,var(--pg-body) 70%,#000);}
     ha-card{overflow:hidden;padding:0;container-type:inline-size}
@@ -1271,7 +1284,7 @@ const PG_LABELS = {
     confirm_actions: 'Aktionen bestätigen lassen', headlight_x: 'Scheinwerfer X (%)', headlight_y: 'Scheinwerfer Y (%)', taillight_x: 'Rücklicht X (%)', taillight_y: 'Rücklicht Y (%)',
     tank_capacity_l: 'Tankinhalt (Liter)', refuel_threshold: 'Tankstopp ab Anstieg (%)', fuel_type: 'Kraftstoffart (Preis)', history_days: 'Auswertungszeitraum (Tage)',
     fuel_price_entities: 'Kraftstoffpreis-Sensoren (z. B. Tankerkönig; leer = automatisch)', weather_entity: 'Wetter-Entität (leer = automatisch)', frost_temp: 'Frostwarnung ab Außentemperatur',
-    rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand',
+    rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand', theme: 'Farbschema der Karte',
     map_api_key: 'CARTO-API-Key (kostenlos: carto.com/basemaps/apikey)', map_style: 'Kartenstil', map_zoom: 'Kartenzoom', map_height: 'Kartenhöhe', map_dark: 'Dunkle Karte', map_tiles: 'Eigene Kachel-URL ({z}/{x}/{y}, optional {key}) – leer = CARTO',
     zoom_3d: '3D-Zoom', rotate_speed: 'Drehgeschwindigkeit', door_angle: 'Türöffnungswinkel', wheel_front_x: 'Vorderrad X', wheel_rear_x: 'Hinterrad X', wheel_y: 'Radmitte Y', wheel_radius: 'Radradius (% Breite)',
     door_front_start: 'Vordertür Beginn X', door_split: 'Türgrenze vorne/hinten X', door_rear_end: 'Hintertür Ende X', door_top: 'Tür oben Y', door_bottom: 'Tür unten Y', belt_line: 'Fensterlinie Y',
@@ -1287,7 +1300,7 @@ const PG_LABELS = {
     confirm_actions: 'Confirm actions', headlight_x: 'Headlight X (%)', headlight_y: 'Headlight Y (%)', taillight_x: 'Tail light X (%)', taillight_y: 'Tail light Y (%)',
     tank_capacity_l: 'Tank capacity (litres)', refuel_threshold: 'Refuel when rising by (%)', fuel_type: 'Fuel type (price)', history_days: 'Analysis period (days)',
     fuel_price_entities: 'Fuel price sensors (e.g. Tankerkönig; empty = auto)', weather_entity: 'Weather entity (empty = auto)', frost_temp: 'Frost warning at outside temperature',
-    rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun',
+    rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun', theme: 'Card color scheme',
     map_api_key: 'CARTO API key (free: carto.com/basemaps/apikey)', map_style: 'Map style', map_zoom: 'Map zoom', map_height: 'Map height', map_dark: 'Dark map', map_tiles: 'Custom tile URL ({z}/{x}/{y}) – empty = CARTO',
     zoom_3d: '3D zoom', rotate_speed: 'Rotation speed', door_angle: 'Door opening angle', wheel_front_x: 'Front wheel X', wheel_rear_x: 'Rear wheel X', wheel_y: 'Wheel centre Y', wheel_radius: 'Wheel radius (% width)',
     door_front_start: 'Front door start X', door_split: 'Door split X', door_rear_end: 'Rear door end X', door_top: 'Door top Y', door_bottom: 'Door bottom Y', belt_line: 'Window line Y',
@@ -1362,6 +1375,9 @@ class SleipnirCarCardEditor extends HTMLElement {
         ] },
       ] },
       { type: 'expandable', name: 'colors', flatten: true, title: PG_LABELS[this._lang].colors, schema: [
+        { name: 'theme', selector: { select: { mode: 'dropdown', options: this._lang === 'de'
+          ? [{ value: 'auto', label: 'Automatisch (HA-Theme)' }, { value: 'dark', label: 'Dunkel' }, { value: 'light', label: 'Hell' }]
+          : [{ value: 'auto', label: 'Automatic (HA theme)' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] } } },
         { type: 'grid', name: '', schema: ['accent_color', 'warn_color', 'ok_color', 'body_color'].map((n) => ({ name: n, selector: { color_rgb: {} } })) },
       ] },
       { type: 'expandable', name: 'service', flatten: true, title: PG_LABELS[this._lang].service, schema: [
