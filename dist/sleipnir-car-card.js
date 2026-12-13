@@ -1,5 +1,5 @@
 /*! Sleipnir Car Card | MIT © muhkuh666 | https://github.com/muhkuh666/sleipnir-car-card */
-const PG_VERSION = '1.3.0';
+const PG_VERSION = '1.4.0';
 
 /* Farbschemata der Kartenfamilie: auto = HA-Theme, sonst fest nur für diese Karte */
 const PG_FAMILY = {
@@ -178,7 +178,7 @@ const PG_DEFAULTS = {
   accent_color: [0, 176, 255], warn_color: [255, 82, 82], ok_color: [76, 200, 120], body_color: [22, 24, 28],
   inspection_interval_km: 30000, inspection_interval_days: 730, oil_interval_km: 30000, oil_interval_days: 730,
   low_fuel: 15, low_adblue_km: 1500, adblue_max_km: 15000, low_battery: 30, warn_service_km: 1500, warn_service_days: 30,
-  confirm_actions: true, headlight_x: 5, headlight_y: 51.6, taillight_x: 95, taillight_y: 40.7,
+  confirm_actions: true, fallback: true, headlight_x: 5, headlight_y: 51.6, taillight_x: 95, taillight_y: 40.7,
   entities: {},
 };
 
@@ -489,7 +489,7 @@ class SleipnirCarCard extends HTMLElement {
   /* ---- entity discovery */
   _resolve() {
     const h = this._hass, c = this._config;
-    if (this._map && this._mapEnt === h.entities && this._mapStates === Object.keys(h.states).length) return;
+    if (this._map0 && this._mapEnt === h.entities && this._mapStates === Object.keys(h.states).length) return;
     const devs = new Set(c.devices || []); const cand = [];
     for (const [eid, reg] of Object.entries(h.entities || {})) {
       if (!reg.device_id || !devs.has(reg.device_id)) continue;
@@ -516,7 +516,27 @@ class SleipnirCarCard extends HTMLElement {
       if (hit) { map[rule.key] = hit.eid; used.add(hit.eid); }
     }
     if (typeof map.refresh === 'string') map.refresh = [map.refresh];
-    this._map = map; this._cand = cand; this._mapEnt = h.entities; this._mapStates = Object.keys(h.states).length;
+    // fallback lists: own entry first, then every other matching entity of the selected devices
+    const alts = {}, overridden = new Set(Object.values(c.entities || {}).filter((v) => typeof v === 'string'));
+    for (const rule of PG_RULES) {
+      if (rule.multi || Array.isArray(map[rule.key])) continue;
+      const list = alts[rule.key] || (alts[rule.key] = map[rule.key] ? [map[rule.key]] : []);
+      for (const x of cand) {
+        if (!rule.domains.includes(x.domain) || !rule.test(x.text) || list.includes(x.eid)) continue;
+        if (overridden.has(x.eid) && c.entities?.[rule.key] !== x.eid) continue;
+        list.push(x.eid);
+      }
+    }
+    this._map0 = map; this._alts = alts; this._cand = cand; this._mapEnt = h.entities; this._mapStates = Object.keys(h.states).length;
+  }
+  /** pick, per key, the first entity that currently delivers a value (e.g. VW integration down → Audi integration) */
+  _activate() {
+    const h = this._hass, map = { ...this._map0 };
+    if (this._config.fallback !== false) {
+      const live = (e) => { const so = h.states[e]; if (!so) return false; if (so.state === 'unavailable') return false; return so.state !== 'unknown' || e.startsWith('button.'); };
+      for (const [k, list] of Object.entries(this._alts || {})) { const hit = list.find(live); if (hit) map[k] = hit; }
+    }
+    this._map = map;
   }
 
   /* ---- history / forecast */
@@ -709,6 +729,7 @@ class SleipnirCarCard extends HTMLElement {
   _render() {
     if (!this._config || !this._hass) return;
     this._resolve();
+    this._activate();
     if (!this._built) this._buildShell();
     const sig = this._signature();
     if (sig === this._sig) return; this._sig = sig;
@@ -1307,7 +1328,7 @@ const PG_LABELS = {
     tabs: 'Reiter', default_tab: 'Start-Reiter', accent_color: 'Akzentfarbe', warn_color: 'Warnfarbe', ok_color: 'OK-Farbe', body_color: 'Karosseriefarbe (3D-Dach / Skizze)',
     inspection_interval_km: 'Inspektionsintervall (km)', inspection_interval_days: 'Inspektionsintervall (Tage)', oil_interval_km: 'Ölwechselintervall (km)', oil_interval_days: 'Ölwechselintervall (Tage)',
     low_fuel: 'Warnung Tank unter (%)', low_adblue_km: 'Warnung AdBlue unter (km)', adblue_max_km: 'AdBlue-Reichweite bei vollem Tank (km)', low_battery: 'Warnung Batterie unter (%)', warn_service_km: 'Service-Warnung ab (km)', warn_service_days: 'Service-Warnung ab (Tage)',
-    confirm_actions: 'Aktionen bestätigen lassen', headlight_x: 'Scheinwerfer X (%)', headlight_y: 'Scheinwerfer Y (%)', taillight_x: 'Rücklicht X (%)', taillight_y: 'Rücklicht Y (%)',
+    confirm_actions: 'Aktionen bestätigen lassen', fallback: 'Ersatz-Sensor nutzen, wenn einer nicht verfügbar ist (z. B. VW → Audi)', headlight_x: 'Scheinwerfer X (%)', headlight_y: 'Scheinwerfer Y (%)', taillight_x: 'Rücklicht X (%)', taillight_y: 'Rücklicht Y (%)',
     tank_capacity_l: 'Tankinhalt (Liter)', refuel_threshold: 'Tankstopp ab Anstieg (%)', fuel_type: 'Kraftstoffart (Preis)', history_days: 'Auswertungszeitraum (Tage)',
     fuel_price_entities: 'Kraftstoffpreis-Sensoren (z. B. Tankerkönig; leer = automatisch)', weather_entity: 'Wetter-Entität (leer = automatisch)', frost_temp: 'Frostwarnung ab Außentemperatur',
     rain_probability: 'Regenwarnung ab Wahrscheinlichkeit', night_unlocked_minutes: 'Nachts entriegelt – Warnung nach', battery_trend_warn: 'Batterie-Abbau Warnung ab', day_night: 'Tag/Nacht-Hintergrund nach Sonnenstand', theme: 'Farbschema der Karte',
@@ -1323,7 +1344,7 @@ const PG_LABELS = {
     tabs: 'Tabs', default_tab: 'Default tab', accent_color: 'Accent color', warn_color: 'Warning color', ok_color: 'OK color', body_color: 'Body color (3D roof / sketch)',
     inspection_interval_km: 'Inspection interval (km)', inspection_interval_days: 'Inspection interval (days)', oil_interval_km: 'Oil change interval (km)', oil_interval_days: 'Oil change interval (days)',
     low_fuel: 'Warn fuel below (%)', low_adblue_km: 'Warn AdBlue below (km)', adblue_max_km: 'AdBlue range when full (km)', low_battery: 'Warn battery below (%)', warn_service_km: 'Service warning at (km)', warn_service_days: 'Service warning at (days)',
-    confirm_actions: 'Confirm actions', headlight_x: 'Headlight X (%)', headlight_y: 'Headlight Y (%)', taillight_x: 'Tail light X (%)', taillight_y: 'Tail light Y (%)',
+    confirm_actions: 'Confirm actions', fallback: 'Use a fallback sensor when one is unavailable', headlight_x: 'Headlight X (%)', headlight_y: 'Headlight Y (%)', taillight_x: 'Tail light X (%)', taillight_y: 'Tail light Y (%)',
     tank_capacity_l: 'Tank capacity (litres)', refuel_threshold: 'Refuel when rising by (%)', fuel_type: 'Fuel type (price)', history_days: 'Analysis period (days)',
     fuel_price_entities: 'Fuel price sensors (e.g. Tankerkönig; empty = auto)', weather_entity: 'Weather entity (empty = auto)', frost_temp: 'Frost warning at outside temperature',
     rain_probability: 'Rain warning from probability', night_unlocked_minutes: 'Unlocked at night – warn after', battery_trend_warn: 'Battery decline warning from', day_night: 'Day/night background by sun', theme: 'Card color scheme',
@@ -1365,6 +1386,7 @@ class SleipnirCarCardEditor extends HTMLElement {
           { name: 'show_view_toggle', selector: { boolean: {} } }, { name: 'auto_rotate', selector: { boolean: {} } },
           { name: 'show_tilt', selector: { boolean: {} } }, { name: 'show_actions', selector: { boolean: {} } },
           { name: 'show_alerts', selector: { boolean: {} } }, { name: 'confirm_actions', selector: { boolean: {} } },
+          { name: 'fallback', selector: { boolean: {} } },
         ] },
         { name: 'tabs', selector: { select: { multiple: true, mode: 'list', options: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].map((v) => ({ value: v, label: T[v] })) } } },
         { name: 'default_tab', selector: { select: { mode: 'dropdown', options: ['overview', 'doors', 'consumption', 'trips', 'location', 'service', 'details'].map((v) => ({ value: v, label: T[v] })) } } },

@@ -31,6 +31,7 @@ Teil der Kartenfamilie [Helios Compass](https://github.com/muhkuh666) · Thor ·
 - **Warnungen** (blinkend): offen, entriegelt (nachts mit Dauer), **Frost** (Außentemperatur oder Vorhersage), **Regen angesagt bei offenem Fenster**, Batterie baut ab, Tank/AdBlue/Batterie niedrig, Service bald fällig
 - **Blueprint** für Push-Nachrichten aufs Handy (siehe unten)
 - **Alle Werte**: jede Entität deiner Fahrzeug-Geräte, ein Klick öffnet den HA-Dialog
+- **Ersatz-Sensoren**: Fällt eine Integration aus (z. B. VW), nimmt die Karte automatisch die passenden Werte eines anderen Geräts (z. B. audiconnect)
 - **Automatische Erkennung** der Sensoren (deutsch & englisch, z. B. audiconnect) – einfach Gerät(e) auswählen
 - Alles im **grafischen Editor** einstellbar, inkl. Farben; Deutsch & Englisch
 
@@ -96,6 +97,7 @@ entities:
 | `stage_height` | `230` | Höhe der Bildbühne in px |
 | `show_actions` / `show_alerts` | `true` | Aktionsknöpfe / Warnungen |
 | `confirm_actions` | `true` | Lichthupe/Verriegeln vorher bestätigen |
+| `fallback` | `true` | Nicht verfügbare Sensoren automatisch durch passende Sensoren anderer Geräte ersetzen |
 | `tabs` / `default_tab` | alle / `overview` | `overview`, `doors`, `consumption`, `trips`, `location`, `service`, `details` |
 | `day_night` | `true` | Hintergrund nach Sonnenstand |
 | `theme` | `auto` | Farbschema: `auto` (HA-Theme), `light` (hell), `dark` (dunkel), `gold`, `aurora` (Nordlicht), `ember` (Glut), `inferno`, `muspel` (Muspelheim), `frost` (hell), `glacier` (Frost blau), `midnight` – gilt nur für diese Karte |

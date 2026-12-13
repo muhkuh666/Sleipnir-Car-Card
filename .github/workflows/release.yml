@@ -22,12 +22,17 @@ jobs:
           VERSION=$(grep -oP "PG_VERSION = '\K[0-9.]+" dist/sleipnir-car-card.js)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if git rev-parse "v$VERSION" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Release-Notes aus CHANGELOG.md
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          awk -v v="## v${{ steps.v.outputs.version }}" '$0==v{f=1;next} /^## v/{f=0} f' CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "Version ${{ steps.v.outputs.version }}" > notes.md
       - name: Release anlegen
         if: steps.v.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.version }}
           name: v${{ steps.v.outputs.version }}
-          generate_release_notes: true
+          body_path: notes.md
           make_latest: true
           files: dist/sleipnir-car-card.js
